@@ -1,0 +1,44 @@
+[
+  {
+    "file": "src/grid_update.c",
+    "arguments": [
+      "C:\\ProgramData\\mingw64\\mingw64\\bin\\gcc.exe",
+      "-I",
+      "include",
+      "-c",
+      "-o",
+      "obj/grid_update.o",
+      "src/grid_update.c"
+    ],
+    "directory": "C:\\Users\\liors\\CodingProjects\\falling_sand_test",
+    "output": "obj/grid_update.o"
+  },
+  {
+    "file": "src/main.c",
+    "arguments": [
+      "C:\\ProgramData\\mingw64\\mingw64\\bin\\gcc.exe",
+      "-I",
+      "include",
+      "-c",
+      "-o",
+      "obj/main.o",
+      "src/main.c"
+    ],
+    "directory": "C:\\Users\\liors\\CodingProjects\\falling_sand_test",
+    "output": "obj/main.o"
+  },
+  {
+    "file": "src/render.c",
+    "arguments": [
+      "C:\\ProgramData\\mingw64\\mingw64\\bin\\gcc.exe",
+      "-I",
+      "include",
+      "-c",
+      "-o",
+      "obj/render.o",
+      "src/render.c"
+    ],
+    "directory": "C:\\Users\\liors\\CodingProjects\\falling_sand_test",
+    "output": "obj/render.o"
+  }
+]
