@@ -119,11 +119,11 @@ int run(Sim *sim) {
 
         // Data (bottom to top)
         for (int y = SIM_HMAX; y >= 0; y--) {
-            for (int ny = 0; ny < GRAIN_SIZE; ny++) {
+            for (int ny = 0; ny < CELL_SIZE; ny++) {
                 for (int x = 0; x < SIM_WIDTH; x++) {
                     Color color = cell_color(CELL(x, y));
 
-                    for (int nx = 0; nx < GRAIN_SIZE; nx++) {
+                    for (int nx = 0; nx < CELL_SIZE; nx++) {
                         uint8_t bgr[] = {color.b, color.g, color.r}; // BMP has reversed color order
                         if (fwrite(bgr, sizeof(uint8_t), 3, file) != 3) {
                             fclose(file);
