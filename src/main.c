@@ -16,7 +16,7 @@ int main(void) {
 
     unpause(&sim);
     for (int i = 0; i < SIM_HEIGHT / 2; i++) {
-        step(&sim);
+        update(&sim);
     }
     pause(&sim);
 

@@ -1,5 +1,34 @@
 #include "sim.h"
 
+// #ifdef NDEBUG
+    #include <stdio.h>
+// #endif
+
+void sand(Cell *cell) {
+    cell->raw |= SAND;
+}
+
+void empty(Cell *cell) {
+    cell->raw &= ~MAT_MASK;
+}
+
+void flip_seen(Cell *cell) {
+    cell->raw ^= SEEN_MASK << SEEN_SHIFT;
+}
+
+unsigned int get_mat(Cell cell) {
+    return cell.raw & MAT_MASK;
+}
+
+int is_mat(Cell cell, Material mat) {
+    return get_mat(cell) == mat;
+}
+
+void set_mat(Cell *dest, Cell src) {
+    empty(dest);
+    dest->raw |= get_mat(src);
+}
+
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
     clear(sim);
@@ -12,7 +41,7 @@ int sim_size(Sim *sim) {
 void clear(Sim *sim) {
     for (int y = 0; y < SIM_HEIGHT; y++)
         for (int x = 0; x < SIM_WIDTH; x++)
-            CELL(x, y) = EMPTY;
+            empty(&CELL(x, y));
 }
 
 void pause(Sim *sim) {
@@ -27,7 +56,7 @@ void put_sand(Sim *sim, int x, int y) {
     if (x < 0 || x >= SIM_WIDTH || y < 0 || y >= SIM_HEIGHT)
         return;
 
-    CELL(x, y) = SAND;
+    sand(&CELL(x, y));
 }
 
 void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
@@ -36,17 +65,23 @@ void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
             put_sand(sim, x, y);
 }
 
-void step(Sim *sim) {
+// Does an update for a single cell
+void step(Sim *sim, int x, int y) {
+    // for now, sand falls down if there is space below it
+    if (y < SIM_HMAX && !is_mat(CELL(x, y), EMPTY) && is_mat(CELL(x, y + 1), EMPTY)) {
+        set_mat(&CELL(x, y + 1), CELL(x, y));
+        empty(&CELL(x, y));
+    }
+}
+
+void update(Sim *sim) {
     if (sim->state != RUNNING)
         return;
     
     for (int y = SIM_HMAX; y >= 0; y--) {
+    // for (int y = 0; y < SIM_HEIGHT; y++) {    // wrong, but we can use it to check stuff
         for (int x = 0; x < SIM_WIDTH; x++) {
-            // for now, sand falls down if there is space below it
-            if (y < SIM_HMAX && (x, y) != EMPTY && CELL(x, y + 1) == EMPTY) {
-                CELL(x, y + 1) = CELL(x, y);
-                CELL(x, y) = EMPTY;
-            }
+            step(sim, x, y);
         }
     }
 }
@@ -56,16 +91,13 @@ int run(Sim *sim) {
 }
 
 // #ifdef NDEBUG
-    // For visualization. Writes to a PPM file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
-    #include <stdint.h>
-    #include <stdio.h>
-
+    // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
     typedef struct {
         uint8_t r, g, b;
     } Color;
 
     static Color cell_color(Cell cell) {
-        switch (cell) {
+        switch (get_mat(cell) & MAT_MASK) {
             case EMPTY: return (Color) { 0, 0, 0 };
             case SAND: return (Color) { 255, 255, 0 };
             default: return (Color) { 255, 0, 255 };
@@ -141,3 +173,4 @@ int run(Sim *sim) {
         return success ? 0 : -1;
     }
 // #endif
+

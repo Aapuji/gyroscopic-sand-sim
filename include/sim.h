@@ -1,6 +1,8 @@
 #ifndef SIM_H
 #define SIM_H
 
+#include <stdint.h>
+
 // Dimensions of underlying display (ie. maximum resolution)
 #define BASE_WIDTH  320 
 #define BASE_HEIGHT 480
@@ -18,12 +20,32 @@ typedef enum {
     RUNNING
 } SimState;
 
-// For now only holds two states, but likely we'll need to add some sort of direction (or velocity) vector so that it will be able to move towards a diagonal direction of gravitation
-// Perhaps have a bit for the update "epoch".
-typedef enum : unsigned char {
-    EMPTY,
-    SAND
+/** Represents the state of a single cell.
+ * 
+ *  Bit Layout (MSB to LSB):
+ * ```
+ * +-------+-------+-------+-------+-------+-------+-------+-------+
+ * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
+ * +-------+-------+-------+-------+-------+-------+-------+-------+
+ * |                    reserved                   | Seen? |  MAT  |
+ * +-------+---------------+-------+-------------------------------+
+ * ```
+ * - Bits 7:2 are reserved for future use
+ * - Bit 1 is the seen bit for BFS (true flips each iteration)
+ * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
+*/
+typedef struct {
+    uint8_t raw;
 } Cell;
+
+#define MAT_MASK   0x1u
+#define SEEN_MASK  0x2u
+#define SEEN_SHIFT 1
+
+typedef enum {
+    EMPTY = 0,
+    SAND
+} Material;
 
 // For now, we keep a vector of grains.
 typedef struct {
@@ -38,7 +60,7 @@ void pause(Sim *sim);
 void unpause(Sim *sim);
 void put_sand(Sim *sim, int x, int y);
 void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey);
-void step(Sim *sim);
+void update(Sim *sim);
 int run(Sim *sim);
 
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
