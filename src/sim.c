@@ -1,7 +1,5 @@
 #include "sim.h"
 
-#include <string.h>
-
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
     clear(sim);
@@ -12,7 +10,9 @@ int sim_size(Sim *sim) {
 }
 
 void clear(Sim *sim) {
-    memset(sim->cells, EMPTY, sim_size(sim));
+    for (int y = 0; y < SIM_HEIGHT; y++)
+        for (int x = 0; x < SIM_WIDTH; x++)
+            CELL(x, y) = EMPTY;
 }
 
 void pause(Sim *sim) {
@@ -24,6 +24,9 @@ void unpause(Sim *sim) {
 }
 
 void put_sand(Sim *sim, int x, int y) {
+    if (x < 0 || x >= SIM_WIDTH || y < 0 || y >= SIM_HEIGHT)
+        return;
+
     CELL(x, y) = SAND;
 }
 
@@ -33,12 +36,14 @@ void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
             put_sand(sim, x, y);
 }
 
-#include <stdio.h>
 void step(Sim *sim) {
+    if (sim->state != RUNNING)
+        return;
+    
     for (int y = SIM_HMAX; y >= 0; y--) {
         for (int x = 0; x < SIM_WIDTH; x++) {
-            // for now, rules for all say that (x, y) -> (x, y+1)
-            if (y < SIM_HMAX) {
+            // for now, sand falls down if there is space below it
+            if (y < SIM_HMAX && (x, y) != EMPTY && CELL(x, y + 1) == EMPTY) {
                 CELL(x, y + 1) = CELL(x, y);
                 CELL(x, y) = EMPTY;
             }
@@ -47,7 +52,7 @@ void step(Sim *sim) {
 }
 
 int run(Sim *sim) {
-    
+    // TODO: impl this
 }
 
 // #ifdef NDEBUG
@@ -67,6 +72,7 @@ int run(Sim *sim) {
         }
     }
 
+    // NOTE: If we change the width, we may have to add some padding, as BMP files need each row to be 4-byte aligned.
     int save_sim_bmp(const char *path, Sim *sim) {
         FILE *file = fopen(path, "wb");
         if (!file)
@@ -118,8 +124,8 @@ int run(Sim *sim) {
                     Color color = cell_color(CELL(x, y));
 
                     for (int nx = 0; nx < GRAIN_SIZE; nx++) {
-                        uint8_t rgb[] = {color.b, color.g, color.r}; // BMP has reversed color order
-                        if (fwrite(rgb, sizeof(uint8_t), 3, file) != 3) {
+                        uint8_t bgr[] = {color.b, color.g, color.r}; // BMP has reversed color order
+                        if (fwrite(bgr, sizeof(uint8_t), 3, file) != 3) {
                             fclose(file);
                             return -1;
                         }
