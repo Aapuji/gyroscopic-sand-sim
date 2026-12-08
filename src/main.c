@@ -9,7 +9,8 @@ int main(void) {
     Sim sim;
     sim_create(&sim);
 
-    put_batch_sand(&sim, SIM_WIDTH / 4, 3 * SIM_WIDTH / 4, SIM_HEIGHT / 2, 3 * SIM_HEIGHT / 4);
+    // put_sand_batch(&sim, SIM_WIDTH / 4, 3 * SIM_WIDTH / 4, SIM_HEIGHT / 2, 3 * SIM_HEIGHT / 4);
+    put_sand_circle(&sim, SIM_WIDTH / 2, SIM_HEIGHT / 2, SIM_WIDTH / 4);
 
     if (save_sim_bmp("out/sim-start-debug.bmp", &sim) != 0) {
         fprintf(stderr, "Make sure you have an out/ directory,");
@@ -19,7 +20,7 @@ int main(void) {
 
     unpause(&sim);
     for (int i = 0; i < SIM_HEIGHT * 4; i++) {
-        update(&sim, DOWN_RIGHT - 5);
+        update(&sim, DOWN_RIGHT + 12);
     }
     pause(&sim);
 

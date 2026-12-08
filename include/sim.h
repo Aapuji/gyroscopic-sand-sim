@@ -81,7 +81,6 @@ typedef struct {
     int count;
 } RingBuffer;
 
-// For now, we keep a vector of grains.
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
@@ -94,7 +93,8 @@ void clear(Sim *sim);
 void pause(Sim *sim);
 void unpause(Sim *sim);
 void put_sand(Sim *sim, int x, int y);
-void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey);
+void put_sand_batch(Sim *sim, int sx, int ex, int sy, int ey);
+void put_sand_circle(Sim *sim, int x, int y, int r);
 void update(Sim *sim, unsigned int dir);
 int run(Sim *sim);
 

@@ -1,6 +1,8 @@
 #include "sim.h"
 
+#include <math.h>
 #include <stdlib.h>
+
 
 // #ifdef NDEBUG
     #include <stdio.h>
@@ -182,10 +184,20 @@ void put_sand(Sim *sim, int x, int y) {
     sand(&CELL(x, y));
 }
 
-void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
+void put_sand_batch(Sim *sim, int sx, int ex, int sy, int ey) {
     for (int x = sx; x < ex; x++)
         for (int y = sy; y < ey; y++)
             put_sand(sim, x, y);
+}
+
+void put_sand_circle(Sim *sim, int x, int y, int r) {
+    for (int i = y - r; i <= y + r; i++) {
+        const float dy = i - y;
+        const float dx = sqrtf(r*r - dy*dy);
+        const int left = (int) ceilf(x - dx);
+        const int right = (int) floorf(x + dx);
+        put_sand_batch(sim, left, right, i, i+1);
+    }
 }
 
 // Does an update for a single cell
