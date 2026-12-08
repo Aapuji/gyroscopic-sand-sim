@@ -65,8 +65,8 @@ typedef enum : unsigned int {
 } Dir;
 
 #define DIR_INC     8u
-#define DIR_REL_MIN (-4)
-#define DIR_REL_MAX (+3)
+#define DIR_REL_MIN 4
+#define DIR_REL_MAX 3
 #define DIR_MOD     (DIR_MASK >> DIR_SHIFT)
 
 // Got this formula from Claude and Gemini.

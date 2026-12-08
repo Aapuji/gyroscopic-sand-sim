@@ -56,7 +56,7 @@ void set_dir(Cell *cell, unsigned int dir) {
 }
 
 unsigned int dir_min(unsigned int dir) {
-    return dir + DIR_REL_MIN;
+    return dir - DIR_REL_MIN;
 }
 
 unsigned int dir_max(unsigned int dir) {
@@ -64,7 +64,7 @@ unsigned int dir_max(unsigned int dir) {
 }
 
 Dir get_phys_dir(unsigned int dir) {
-    return (dir + 3) / DIR_INC * DIR_INC & DIR_MOD;
+    return (dir + DIR_REL_MIN) / DIR_INC * DIR_INC & DIR_MOD;
 }
 
 void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
@@ -195,25 +195,29 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
         return;
     
     const Cell cell = CELL(x, y);
-    dir = (get_dir(cell) + dir) & DIR_MOD;
+    unsigned int acc = (get_dir(cell) + dir) & DIR_MOD;
 
 
     switch (get_mat(cell)) {
         case EMPTY: break;
         case SAND: {
             int dx, dy;
-            const Dir phy_dir = get_phys_dir(dir);
+            const Dir phy_dir = get_phys_dir(acc);
 
-            // D
-            if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
-            // R
-            else if (get_rel_coord(phy_dir + DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
-            // L
-            else if (get_rel_coord(phy_dir - DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
             // TODO: Randomize L and R order?
+            // Move D
+            if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+                set_dir(&CELL(x, y), acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            // Move R
+            } else if (get_rel_coord(phy_dir + DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+                set_dir(&CELL(x, y), acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            // Move L
+            } else if (get_rel_coord(phy_dir - DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+                set_dir(&CELL(x, y), acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            }
         }
     }
 }
