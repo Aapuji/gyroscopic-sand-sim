@@ -1,8 +1,12 @@
 #include "sim.h"
 
+#include <stdlib.h>
+
 // #ifdef NDEBUG
     #include <stdio.h>
 // #endif
+
+// Cell
 
 void sand(Cell *cell) {
     cell->raw |= SAND;
@@ -10,10 +14,6 @@ void sand(Cell *cell) {
 
 void empty(Cell *cell) {
     cell->raw &= ~MAT_MASK;
-}
-
-void flip_seen(Cell *cell) {
-    cell->raw ^= SEEN_MASK << SEEN_SHIFT;
 }
 
 unsigned int get_mat(Cell cell) {
@@ -29,8 +29,62 @@ void set_mat(Cell *dest, Cell src) {
     dest->raw |= get_mat(src);
 }
 
+unsigned int get_seen(Cell cell) {
+    return (cell.raw & SEEN_MASK << SEEN_SHIFT) >> SEEN_SHIFT;
+}
+
+// `unseen` should be unshifted mask of seen bit.
+int is_seen(Cell cell, int unseen) {
+    return get_seen(cell) != unseen;
+}
+
+void flip_seen(Cell *cell) {
+    cell->raw ^= SEEN_MASK << SEEN_SHIFT;
+}
+
+// RingBuffer
+
+void buffer_create(RingBuffer *buf) {
+    buf->write = 0;
+    buf->read = 0;
+    buf->count = 0;
+}
+
+int is_buffer_full(const RingBuffer *buf) {
+    return buf->count == BUFFER_SIZE;
+}
+
+int is_buffer_empty(const RingBuffer *buf) {
+    return buf->count == 0;
+}
+
+// Returns 0 if buffer if full, otherwises returns 1 upon successful push.
+int push(RingBuffer *buf, Cell *cell) {
+    if (is_buffer_full(buf))
+        return 0;
+    
+    buf->buffer[buf->write] = cell;
+    buf->write = (buf->write + 1) % BUFFER_SIZE;
+    buf->count++;
+    return 1;
+}
+
+// Returns 0 if buffer is empty, otherwise returns 1.
+int pop(RingBuffer *buf, Cell **cell) {
+    if (is_buffer_empty(buf))
+        return 0;
+    
+    *cell = buf->buffer[buf->read];
+    buf->read = (buf->read + 1) % BUFFER_SIZE;
+    buf->count--;
+    return 1;
+}
+
+// Sim
+
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
+    buffer_create(&sim->bfs_queue);
     clear(sim);
 }
 
@@ -74,15 +128,65 @@ void step(Sim *sim, int x, int y) {
     }
 }
 
-void update(Sim *sim) {
+void indices_of(Sim *sim, const Cell *cell, int *x, int *y) {
+    int i = (int) ((const char *) cell - (const char *) sim->cells) / sizeof(Cell);
+    *y = i / SIM_WIDTH;
+    *x = i % SIM_WIDTH;
+}
+
+void push_new_neighbors(Sim *sim, const Cell *cell, int unseen) {
+    int x, y;
+    indices_of(sim, cell, &x, &y);
+
+    static const int dx[] = {0, 0, -1, 1};
+    static const int dy[] = {-1, 1, 0, 0};
+
+    for (int i = 0; i < 4; i++) {
+        int nx = x + dx[i];
+        int ny = y + dy[i];
+
+        if (nx < 0 || nx >= SIM_WIDTH ||
+            ny < 0 || ny >= SIM_HEIGHT)
+            continue;
+        
+        Cell *neighbor = &CELL(ny, nx);
+
+        if (get_seen(*neighbor) == unseen) {
+            flip_seen(neighbor);
+
+            if (!push(&sim->bfs_queue, neighbor)) {
+                fprintf(stderr, "Queue overflow.");
+            }
+        }
+    }
+}
+
+// Direction is a 6-bit integer. Down is 0, moving by 1/64 of a rotation each until a nearly full rotation at 63.
+void update(Sim *sim, unsigned int direction) {
     if (sim->state != RUNNING)
         return;
     
-    for (int y = SIM_HMAX; y >= 0; y--) {
-    // for (int y = 0; y < SIM_HEIGHT; y++) {    // wrong, but we can use it to check stuff
-        for (int x = 0; x < SIM_WIDTH; x++) {
-            step(sim, x, y);
-        }
+    if (!is_buffer_empty(&sim->bfs_queue)) {
+        fprintf(stderr, "Some error occured\n");
+        return;
+    }
+
+    // just temp stuff for default as middle
+    int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
+    int xval = xvals[rand() % 2];
+    Cell *root = &CELL(xval, SIM_HMAX);
+    
+    int unseen = get_seen(*root);
+    push(&sim->bfs_queue, root);
+
+    while (!is_buffer_empty(&sim->bfs_queue)) {
+        Cell *cell;
+        int x, y;
+
+        pop(&sim->bfs_queue, &cell);
+        push_new_neighbors(sim, cell, unseen);
+        indices_of(sim->cells, cell, &x, &y);
+        step(sim, x, y);
     }
 }
 

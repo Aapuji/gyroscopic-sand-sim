@@ -1,8 +1,11 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
 #include "sim.h"
 
 int main(void) {
+    srand(time(NULL));
     Sim sim;
     sim_create(&sim);
 
@@ -16,7 +19,7 @@ int main(void) {
 
     unpause(&sim);
     for (int i = 0; i < SIM_HEIGHT / 2; i++) {
-        update(&sim);
+        update(&sim, 0);
     }
     pause(&sim);
 

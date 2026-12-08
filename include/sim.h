@@ -15,6 +15,9 @@
 #define SIM_WMAX   (SIM_WIDTH - 1)
 #define SIM_HMAX   (SIM_HEIGHT - 1)
 
+#define MIN(A, B) (((A) < (B)) ? (A) : (B))
+#define MAX(A, B) (((A) < (B)) ? (B) : (A))
+
 typedef enum {
     PAUSED,
     RUNNING
@@ -47,10 +50,22 @@ typedef enum {
     SAND
 } Material;
 
+// Got this formula from Claude and Gemini.
+#define BUFFER_SIZE_FOR(M, N) MIN(M * N, MIN(MAX(M, N) + 2, 2*MIN(M, N) + 1))
+#define BUFFER_SIZE BUFFER_SIZE_FOR(SIM_WIDTH, SIM_HEIGHT)
+
+typedef struct {
+    Cell *buffer[BUFFER_SIZE];
+    int write;
+    int read;
+    int count;
+} RingBuffer;
+
 // For now, we keep a vector of grains.
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
+    RingBuffer bfs_queue;
 } Sim;
 
 void sim_create(Sim *sim);
@@ -60,7 +75,7 @@ void pause(Sim *sim);
 void unpause(Sim *sim);
 void put_sand(Sim *sim, int x, int y);
 void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey);
-void update(Sim *sim);
+void update(Sim *sim, unsigned int direction);
 int run(Sim *sim);
 
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
