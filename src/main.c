@@ -19,8 +19,8 @@ int main(void) {
     }
 
     unpause(&sim);
-    for (int i = 0; i < SIM_HEIGHT * 4; i++) {
-        update(&sim, DOWN_RIGHT + 12);
+    for (int i = 0; i < 45; i++) {
+        update(&sim, DOWN_RIGHT + 1);
     }
     pause(&sim);
 

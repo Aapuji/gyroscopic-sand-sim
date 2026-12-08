@@ -209,12 +209,12 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
     const Cell cell = CELL(x, y);
     unsigned int acc = (get_dir(cell) + dir) & DIR_MOD;
 
-
     switch (get_mat(cell)) {
         case EMPTY: break;
         case SAND: {
             int dx, dy;
             const Dir phy_dir = get_phys_dir(acc);
+            const int sign = (rand() % 2) * 2 - 1;
 
             // TODO: Randomize L and R order?
             // Move D
@@ -222,11 +222,11 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
                 set_dir(&CELL(x, y), acc - phy_dir);
                 move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
             // Move R
-            } else if (get_rel_coord(phy_dir + DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+            } else if (get_rel_coord(phy_dir + sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(&CELL(x, y), acc - phy_dir);
                 move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
             // Move L
-            } else if (get_rel_coord(phy_dir - DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+            } else if (get_rel_coord(phy_dir - sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(&CELL(x, y), acc - phy_dir);
                 move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
             }
@@ -240,14 +240,27 @@ void indices_of(Sim *sim, const Cell *cell, int *x, int *y) {
     *x = i % SIM_WIDTH;
 }
 
+// Size = 4
+void shuffle(int *arr) {
+    for (int i = 3; i > 0; i--) {
+        int k = rand() % (i + 1);
+        int tmp = arr[i];
+        arr[i] = arr[k];
+        arr[k] = tmp;
+    }
+}
+
 void push_new_neighbors(Sim *sim, const Cell *cell, int unseen) {
     int x, y;
     indices_of(sim, cell, &x, &y);
 
     static const int dx[] = {0, 0, -1, 1};
     static const int dy[] = {-1, 1, 0, 0};
+    int is[] = {0, 1, 2, 3};
+    shuffle(is);
 
-    for (int i = 0; i < 4; i++) {
+    for (int j = 0; j < 4; j++) {
+        const int i = is[j];
         int nx = x + dx[i];
         int ny = y + dy[i];
 
