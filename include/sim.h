@@ -30,10 +30,10 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                    reserved                   | Seen? |  MAT  |
+ * |                   DIRECTION                   | SEEN? |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
- * - Bits 7:2 are reserved for future use
+ * - Bits 7:2 are the direction accumulation that the particle experiences
  * - Bit 1 is the seen bit for BFS (true flips each iteration)
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
@@ -44,13 +44,33 @@ typedef struct {
 #define MAT_MASK   0x1u
 #define SEEN_MASK  0x2u
 #define SEEN_SHIFT 1
+#define DIR_MASK   0xFCu
+#define DIR_SHIFT  2
 
 typedef enum {
     EMPTY = 0,
     SAND
 } Material;
 
+// This is not the valid values of a direction (which are instead a 6-bit unsigned int), but rather the physical directions.
+typedef enum : unsigned int {
+    DOWN       = 0u,
+    DOWN_RIGHT = 8u,
+    RIGHT      = 16u,
+    UP_RIGHT   = 24u,
+    UP         = 32u,
+    UP_LEFT    = 40u,
+    LEFT       = 48u,
+    DOWN_LEFT  = 56u
+} Dir;
+
+#define DIR_INC     8u
+#define DIR_REL_MIN (-4)
+#define DIR_REL_MAX (+3)
+#define DIR_MOD     (DIR_MASK >> DIR_SHIFT)
+
 // Got this formula from Claude and Gemini.
+// Assumes we only add adjacent cells if they haven't been seen yet.
 #define BUFFER_SIZE_FOR(M, N) MIN(M * N, MIN(MAX(M, N) + 2, 2*MIN(M, N) + 1))
 #define BUFFER_SIZE BUFFER_SIZE_FOR(SIM_WIDTH, SIM_HEIGHT)
 
@@ -75,13 +95,13 @@ void pause(Sim *sim);
 void unpause(Sim *sim);
 void put_sand(Sim *sim, int x, int y);
 void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey);
-void update(Sim *sim, unsigned int direction);
+void update(Sim *sim, unsigned int dir);
 int run(Sim *sim);
 
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
 #define CELL(X, Y) sim->cells[Y][X]
 
-// Macro to get cell and create phantom border cell.
+// Macro to get cell or yield a phantom border cell.
 // Not valid lvalue.
 // Phantom cell will always be `SAND`. Thus if `PHCELL(x, y)` is `EMPTY` it must be a valid cell and thus can be a valid lvalue with `CELL(x, y)`.
 #define PHCELL(X, Y) (                                      \
@@ -89,7 +109,6 @@ int run(Sim *sim);
         ? (Cell) { .raw=SAND }                              \
         : CELL(X, Y)                                        \
 )
-
 
 // #ifdef NDEBUG
     // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.

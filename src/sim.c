@@ -42,6 +42,75 @@ void flip_seen(Cell *cell) {
     cell->raw ^= SEEN_MASK;
 }
 
+unsigned int get_dir(Cell cell) {
+    return (cell.raw & DIR_MASK) >> DIR_SHIFT;
+}
+
+void clear_dir(Cell *cell) {
+    cell->raw &= ~DIR_MASK;
+}
+
+void set_dir(Cell *cell, unsigned int dir) {
+    clear_dir(cell);
+    cell->raw |= dir << DIR_SHIFT;
+}
+
+unsigned int dir_min(unsigned int dir) {
+    return dir + DIR_REL_MIN;
+}
+
+unsigned int dir_max(unsigned int dir) {
+    return dir + DIR_REL_MAX;
+}
+
+Dir get_phys_dir(unsigned int dir) {
+    return (dir + 3) / DIR_INC * DIR_INC & DIR_MOD;
+}
+
+void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
+    switch (phys_dir) {
+        case DOWN:
+            *dx = 0;
+            *dy = 1;
+            break;
+        case DOWN_RIGHT:
+            *dx = 1;
+            *dy = 1;
+            break;
+        case RIGHT:
+            *dx = 1;
+            *dy = 0;
+            break;
+        case UP_RIGHT:
+            *dx = 1;
+            *dy = -1;
+            break;
+        case UP:
+            *dx = 0;
+            *dy = -1;
+            break;
+        case UP_LEFT:
+            *dx = -1;
+            *dy = -1;
+            break;
+        case LEFT:
+            *dx = -1;
+            *dy = 0;
+            break;
+        case DOWN_LEFT:
+            *dx = -1;
+            *dy = 1;
+            break;
+    }
+}
+
+void move_cell(Cell *to, Cell *from) {
+    set_mat(to, *from);
+    set_dir(to, get_dir(*from));
+    empty(from);
+    clear_dir(from);
+}
+
 // RingBuffer
 
 void buffer_create(RingBuffer *buf) {
@@ -95,7 +164,7 @@ int sim_size(Sim *sim) {
 void clear(Sim *sim) {
     for (int y = 0; y < SIM_HEIGHT; y++)
         for (int x = 0; x < SIM_WIDTH; x++)
-            empty(&CELL(x, y));
+            CELL(x, y).raw = 0u;
 }
 
 void pause(Sim *sim) {
@@ -120,25 +189,31 @@ void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
 }
 
 // Does an update for a single cell
-void step(Sim *sim, int x, int y) {
-        if (x < 0 || x >= SIM_WIDTH ||
-            y < 0 || y >= SIM_HEIGHT)
-            return;
+void step(Sim *sim, int x, int y, unsigned int dir) {   
+    if (x < 0 || x >= SIM_WIDTH ||
+        y < 0 || y >= SIM_HEIGHT)
+        return;
     
     const Cell cell = CELL(x, y);
+    dir = (get_dir(cell) + dir) & DIR_MOD;
+
+
     switch (get_mat(cell)) {
         case EMPTY: break;
         case SAND: {
-            if (is_mat(PHCELL(x, y + 1), EMPTY)) {
-                set_mat(&CELL(x, y + 1), CELL(x, y));
-                empty(&CELL(x, y));
-            } else if (is_mat(PHCELL(x + 1, y + 1), EMPTY)) {
-                set_mat(&CELL(x + 1, y + 1), CELL(x, y));
-                empty(&CELL(x, y));
-            } else if (is_mat(PHCELL(x - 1, y + 1), EMPTY)) {
-                set_mat(&CELL(x - 1, y + 1), CELL(x, y));
-                empty(&CELL(x, y));
-            }
+            int dx, dy;
+            const Dir phy_dir = get_phys_dir(dir);
+
+            // D
+            if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            // R
+            else if (get_rel_coord(phy_dir + DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            // L
+            else if (get_rel_coord(phy_dir - DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY))
+                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+            // TODO: Randomize L and R order?
         }
     }
 }
@@ -177,8 +252,48 @@ void push_new_neighbors(Sim *sim, const Cell *cell, int unseen) {
     }
 }
 
+void get_root(unsigned int dir, int *x, int *y) {
+    // Down - a middle cell on bottom border
+    if (dir == DOWN) {
+        int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
+        *x = xvals[rand() % 2];
+        *y = SIM_HMAX;
+    // Down Right - bottom right corner
+    } else if (dir < RIGHT) {
+        *x = SIM_WMAX;
+        *y = SIM_HMAX;
+    // Right - a middle cell on right border
+    } else if (dir == RIGHT) {
+        int yvals[2] = {SIM_HEIGHT / 2 - 1, SIM_HEIGHT / 2};
+        *x = SIM_WMAX;
+        *y = yvals[rand() % 2];
+    // Up Right - top right corner
+    } else if (dir < UP) {
+        *x = SIM_WMAX;
+        *y = 0;
+    // Up - middle cell on top border
+    } else if (dir == UP) {
+        int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
+        *x = xvals[rand() % 2];
+        *y = 0;
+    // Up Left - top left corner
+    } else if (dir < LEFT) {
+        *x = 0;
+        *y = 0;
+    // Left - a middle cell on left border
+    } else if (dir == LEFT) {
+        int yvals[2] = {SIM_HEIGHT / 2 - 1, SIM_HEIGHT / 2};
+        *x = 0;
+        *y = yvals[rand() % 2];
+    // Down Left - bottom left corner
+    } else {
+        *x = 0;
+        *y = SIM_HMAX;
+    }
+}
+
 // Direction is a 6-bit integer. Down is 0, moving by 1/64 of a rotation each until a nearly full rotation at 63.
-void update(Sim *sim, unsigned int direction) {
+void update(Sim *sim, unsigned int dir) {
     if (sim->state != RUNNING)
         return;
     
@@ -187,13 +302,13 @@ void update(Sim *sim, unsigned int direction) {
         return;
     }
 
-    // just temp stuff for default as middle
-    int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
-    int xval = xvals[rand() % 2];
-    Cell *root = &CELL(xval, SIM_HMAX);
+    int rx, ry;
+    get_root(dir, &rx, &ry);
+    Cell *root = &CELL(rx, ry);
     
     int unseen = get_seen(*root);
     push(&sim->bfs_queue, root);
+    flip_seen(root);
 
     while (!is_buffer_empty(&sim->bfs_queue)) {
         Cell *cell;
@@ -202,7 +317,7 @@ void update(Sim *sim, unsigned int direction) {
         pop(&sim->bfs_queue, &cell);
         push_new_neighbors(sim, cell, unseen);
         indices_of(sim, cell, &x, &y);
-        step(sim, x, y);
+        step(sim, x, y, dir);
     }
 }
 
@@ -250,7 +365,7 @@ int run(Sim *sim) {
         } BitmapFileHeader;
         #pragma pack(pop)
 
-        const uint32_t size = 26 + SIM_HEIGHT * SIM_WIDTH * 24;
+        const uint32_t size = 26 + BASE_HEIGHT * BASE_WIDTH * 24;
         const BitmapFileHeader bmphead = {
             .bf_type0 = 'B',
             .bf_type1 = 'M',
