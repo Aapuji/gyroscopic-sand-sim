@@ -132,6 +132,12 @@ void step(Sim *sim, int x, int y) {
             if (is_mat(PHCELL(x, y + 1), EMPTY)) {
                 set_mat(&CELL(x, y + 1), CELL(x, y));
                 empty(&CELL(x, y));
+            } else if (is_mat(PHCELL(x + 1, y + 1), EMPTY)) {
+                set_mat(&CELL(x + 1, y + 1), CELL(x, y));
+                empty(&CELL(x, y));
+            } else if (is_mat(PHCELL(x - 1, y + 1), EMPTY)) {
+                set_mat(&CELL(x - 1, y + 1), CELL(x, y));
+                empty(&CELL(x, y));
             }
         }
     }
