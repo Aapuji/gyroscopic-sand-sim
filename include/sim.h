@@ -81,6 +81,16 @@ int run(Sim *sim);
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
 #define CELL(X, Y) sim->cells[Y][X]
 
+// Macro to get cell and create phantom border cell.
+// Not valid lvalue.
+// Phantom cell will always be `SAND`. Thus if `PHCELL(x, y)` is `EMPTY` it must be a valid cell and thus can be a valid lvalue with `CELL(x, y)`.
+#define PHCELL(X, Y) (                                      \
+    (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
+        ? (Cell) { .raw=SAND }                              \
+        : CELL(X, Y)                                        \
+)
+
+
 // #ifdef NDEBUG
     // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
     

@@ -30,7 +30,7 @@ void set_mat(Cell *dest, Cell src) {
 }
 
 unsigned int get_seen(Cell cell) {
-    return (cell.raw & SEEN_MASK << SEEN_SHIFT) >> SEEN_SHIFT;
+    return (cell.raw & SEEN_MASK) >> SEEN_SHIFT;
 }
 
 // `unseen` should be unshifted mask of seen bit.
@@ -39,7 +39,7 @@ int is_seen(Cell cell, int unseen) {
 }
 
 void flip_seen(Cell *cell) {
-    cell->raw ^= SEEN_MASK << SEEN_SHIFT;
+    cell->raw ^= SEEN_MASK;
 }
 
 // RingBuffer
@@ -121,10 +121,19 @@ void put_batch_sand(Sim *sim, int sx, int ex, int sy, int ey) {
 
 // Does an update for a single cell
 void step(Sim *sim, int x, int y) {
-    // for now, sand falls down if there is space below it
-    if (y < SIM_HMAX && !is_mat(CELL(x, y), EMPTY) && is_mat(CELL(x, y + 1), EMPTY)) {
-        set_mat(&CELL(x, y + 1), CELL(x, y));
-        empty(&CELL(x, y));
+        if (x < 0 || x >= SIM_WIDTH ||
+            y < 0 || y >= SIM_HEIGHT)
+            return;
+    
+    const Cell cell = CELL(x, y);
+    switch (get_mat(cell)) {
+        case EMPTY: break;
+        case SAND: {
+            if (is_mat(PHCELL(x, y + 1), EMPTY)) {
+                set_mat(&CELL(x, y + 1), CELL(x, y));
+                empty(&CELL(x, y));
+            }
+        }
     }
 }
 
@@ -149,13 +158,14 @@ void push_new_neighbors(Sim *sim, const Cell *cell, int unseen) {
             ny < 0 || ny >= SIM_HEIGHT)
             continue;
         
-        Cell *neighbor = &CELL(ny, nx);
+        Cell *neighbor = &CELL(nx, ny);
 
         if (get_seen(*neighbor) == unseen) {
             flip_seen(neighbor);
 
             if (!push(&sim->bfs_queue, neighbor)) {
-                fprintf(stderr, "Queue overflow.");
+                fprintf(stderr, "Queue overflow: (x, y) = (%d, %d)", nx, ny);
+                exit(1);
             }
         }
     }
@@ -185,7 +195,7 @@ void update(Sim *sim, unsigned int direction) {
 
         pop(&sim->bfs_queue, &cell);
         push_new_neighbors(sim, cell, unseen);
-        indices_of(sim->cells, cell, &x, &y);
+        indices_of(sim, cell, &x, &y);
         step(sim, x, y);
     }
 }
