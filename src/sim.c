@@ -113,49 +113,10 @@ void move_cell(Cell *to, Cell *from) {
     clear_dir(from);
 }
 
-// RingBuffer
-
-void buffer_create(RingBuffer *buf) {
-    buf->write = 0;
-    buf->read = 0;
-    buf->count = 0;
-}
-
-int is_buffer_full(const RingBuffer *buf) {
-    return buf->count == BUFFER_SIZE;
-}
-
-int is_buffer_empty(const RingBuffer *buf) {
-    return buf->count == 0;
-}
-
-// Returns 0 if buffer if full, otherwises returns 1 upon successful push.
-int push(RingBuffer *buf, Cell *cell) {
-    if (is_buffer_full(buf))
-        return 0;
-    
-    buf->buffer[buf->write] = cell;
-    buf->write = (buf->write + 1) % BUFFER_SIZE;
-    buf->count++;
-    return 1;
-}
-
-// Returns 0 if buffer is empty, otherwise returns 1.
-int pop(RingBuffer *buf, Cell **cell) {
-    if (is_buffer_empty(buf))
-        return 0;
-    
-    *cell = buf->buffer[buf->read];
-    buf->read = (buf->read + 1) % BUFFER_SIZE;
-    buf->count--;
-    return 1;
-}
-
 // Sim
 
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
-    buffer_create(&sim->bfs_queue);
     clear(sim);
 }
 
@@ -196,7 +157,7 @@ void put_sand_circle(Sim *sim, int x, int y, int r) {
         const float dx = sqrtf(r*r - dy*dy);
         const int left = (int) ceilf(x - dx);
         const int right = (int) floorf(x + dx);
-        put_sand_batch(sim, left, right, i, i+1);
+        put_sand_batch(sim, left, right + 1, i, i+1);
     }
 }
 
@@ -216,7 +177,6 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
             const Dir phy_dir = get_phys_dir(acc);
             const int sign = (rand() % 2) * 2 - 1;
 
-            // TODO: Randomize L and R order?
             // Move D
             if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(&CELL(x, y), acc - phy_dir);
@@ -234,119 +194,35 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
     }
 }
 
-void indices_of(Sim *sim, const Cell *cell, int *x, int *y) {
-    int i = (int) ((const char *) cell - (const char *) sim->cells) / sizeof(Cell);
-    *y = i / SIM_WIDTH;
-    *x = i % SIM_WIDTH;
-}
-
-// Size = 4
-void shuffle(int *arr) {
-    for (int i = 3; i > 0; i--) {
-        int k = rand() % (i + 1);
-        int tmp = arr[i];
-        arr[i] = arr[k];
-        arr[k] = tmp;
-    }
-}
-
-void push_new_neighbors(Sim *sim, const Cell *cell, int unseen) {
-    int x, y;
-    indices_of(sim, cell, &x, &y);
-
-    static const int dx[] = {0, 0, -1, 1};
-    static const int dy[] = {-1, 1, 0, 0};
-    int is[] = {0, 1, 2, 3};
-    shuffle(is);
-
-    for (int j = 0; j < 4; j++) {
-        const int i = is[j];
-        int nx = x + dx[i];
-        int ny = y + dy[i];
-
-        if (nx < 0 || nx >= SIM_WIDTH ||
-            ny < 0 || ny >= SIM_HEIGHT)
-            continue;
-        
-        Cell *neighbor = &CELL(nx, ny);
-
-        if (get_seen(*neighbor) == unseen) {
-            flip_seen(neighbor);
-
-            if (!push(&sim->bfs_queue, neighbor)) {
-                fprintf(stderr, "Queue overflow: (x, y) = (%d, %d)", nx, ny);
-                exit(1);
-            }
-        }
-    }
-}
-
-void get_root(unsigned int dir, int *x, int *y) {
-    // Down - a middle cell on bottom border
-    if (dir == DOWN) {
-        int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
-        *x = xvals[rand() % 2];
-        *y = SIM_HMAX;
-    // Down Right - bottom right corner
-    } else if (dir < RIGHT) {
-        *x = SIM_WMAX;
-        *y = SIM_HMAX;
-    // Right - a middle cell on right border
-    } else if (dir == RIGHT) {
-        int yvals[2] = {SIM_HEIGHT / 2 - 1, SIM_HEIGHT / 2};
-        *x = SIM_WMAX;
-        *y = yvals[rand() % 2];
-    // Up Right - top right corner
-    } else if (dir < UP) {
-        *x = SIM_WMAX;
-        *y = 0;
-    // Up - middle cell on top border
-    } else if (dir == UP) {
-        int xvals[2] = {SIM_WIDTH / 2 - 1, SIM_WIDTH / 2};
-        *x = xvals[rand() % 2];
-        *y = 0;
-    // Up Left - top left corner
-    } else if (dir < LEFT) {
-        *x = 0;
-        *y = 0;
-    // Left - a middle cell on left border
-    } else if (dir == LEFT) {
-        int yvals[2] = {SIM_HEIGHT / 2 - 1, SIM_HEIGHT / 2};
-        *x = 0;
-        *y = yvals[rand() % 2];
-    // Down Left - bottom left corner
-    } else {
-        *x = 0;
-        *y = SIM_HMAX;
-    }
-}
-
 // Direction is a 6-bit integer. Down is 0, moving by 1/64 of a rotation each until a nearly full rotation at 63.
 void update(Sim *sim, unsigned int dir) {
     if (sim->state != RUNNING)
         return;
+
+    dir &= DIR_MOD;
+    const unsigned int diag = (dir & ~(DIR_CARD - 1u)) + DIR_INC;              // diagonal beside dir
+    const unsigned int card = ((dir + DIR_INC) & ~(DIR_CARD - 1u)) & DIR_MOD;  // cardinal beside dir
+
+    int dx, dy;
+    get_rel_coord((Dir) diag, &dx, &dy);
+
+    const int rows_outer = (card == DOWN || card == UP);
     
-    if (!is_buffer_empty(&sim->bfs_queue)) {
-        fprintf(stderr, "Some error occured\n");
-        return;
+    if (dir % DIR_CARD == 0 && rand() % 2) {
+        if (rows_outer) dx = -dx;
+        else            dy = -dy;
     }
 
-    int rx, ry;
-    get_root(dir, &rx, &ry);
-    Cell *root = &CELL(rx, ry);
-    
-    int unseen = get_seen(*root);
-    push(&sim->bfs_queue, root);
-    flip_seen(root);
+    const int outer_n = rows_outer ? SIM_HEIGHT : SIM_WIDTH;
+    const int inner_n = rows_outer ? SIM_WIDTH : SIM_HEIGHT;
 
-    while (!is_buffer_empty(&sim->bfs_queue)) {
-        Cell *cell;
-        int x, y;
-
-        pop(&sim->bfs_queue, &cell);
-        push_new_neighbors(sim, cell, unseen);
-        indices_of(sim, cell, &x, &y);
-        step(sim, x, y, dir);
+    for (int i = 0; i < outer_n; i++) {
+        for (int j = 0; j < inner_n; j++) {
+            const int col = rows_outer ? j : i;
+            const int row = rows_outer ? i : j;
+            step(sim, dx > 0 ? SIM_WMAX - col : col,
+                      dy > 0 ? SIM_HMAX - row : row, dir);
+        }
     }
 }
 

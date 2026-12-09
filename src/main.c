@@ -19,8 +19,8 @@ int main(void) {
     }
 
     unpause(&sim);
-    for (int i = 0; i < 45; i++) {
-        update(&sim, DOWN_RIGHT + 1);
+    for (int i = 0; i < 100; i++) {
+        update(&sim, DOWN_RIGHT + 3);
     }
     pause(&sim);
 

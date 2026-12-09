@@ -30,11 +30,11 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | SEEN? |  MAT  |
+ * |                   DIRECTION                   | RESVD |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:2 are the direction accumulation that the particle experiences
- * - Bit 1 is the seen bit for BFS (true flips each iteration)
+ * - Bit 1 is reserved for future use
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
 typedef struct {
@@ -65,26 +65,14 @@ typedef enum : unsigned int {
 } Dir;
 
 #define DIR_INC     8u
+#define DIR_CARD    (2u * DIR_INC)
 #define DIR_REL_MIN 4
 #define DIR_REL_MAX 3
 #define DIR_MOD     (DIR_MASK >> DIR_SHIFT)
 
-// Got this formula from Claude and Gemini.
-// Assumes we only add adjacent cells if they haven't been seen yet.
-#define BUFFER_SIZE_FOR(M, N) MIN(M * N, MIN(MAX(M, N) + 2, 2*MIN(M, N) + 1))
-#define BUFFER_SIZE BUFFER_SIZE_FOR(SIM_WIDTH, SIM_HEIGHT)
-
-typedef struct {
-    Cell *buffer[BUFFER_SIZE];
-    int write;
-    int read;
-    int count;
-} RingBuffer;
-
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
-    RingBuffer bfs_queue;
 } Sim;
 
 void sim_create(Sim *sim);
