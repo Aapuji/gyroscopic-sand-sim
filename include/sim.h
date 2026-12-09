@@ -42,7 +42,7 @@ typedef struct {
 } Cell;
 
 #define MAT_MASK   0x1u
-#define SEEN_MASK  0x2u
+#define SEEN_MASK  0x2u // deprecated, but I'll keep because we will likely reuse for some other purpose
 #define SEEN_SHIFT 1
 #define DIR_MASK   0xFCu
 #define DIR_SHIFT  2
