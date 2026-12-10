@@ -116,7 +116,6 @@ void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
 }
 
 void move_cell(Cell *to, Cell *from) {
-    // set_prev(from, get_mat(*from));
     set_mat(to, *from);
     set_dir(to, get_dir(*from));
     empty(from);
@@ -157,7 +156,6 @@ void put_sand(Sim *sim, int x, int y) {
     if (x < 0 || x >= SIM_WIDTH || y < 0 || y >= SIM_HEIGHT)
         return;
 
-    // set_prev(&CELL(x, y), get_mat(CELL(x, y)));
     sand(&CELL(x, y));
 }
 
