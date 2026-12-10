@@ -30,11 +30,11 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | RESVD |  MAT  |
+ * |                   DIRECTION                   | PREV  |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:2 are the direction accumulation that the particle experiences
- * - Bit 1 is reserved for future use
+ * - Bit 1 is the prev material of the cell (when in the step), and is clobbered by the mesher for its own purpose
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
 typedef struct {
@@ -42,8 +42,8 @@ typedef struct {
 } Cell;
 
 #define MAT_MASK   0x1u
-#define SEEN_MASK  0x2u // deprecated, but I'll keep because we will likely reuse for some other purpose
-#define SEEN_SHIFT 1
+#define PREV_MASK  0x2u
+#define PREV_SHIFT 1
 #define DIR_MASK   0xFCu
 #define DIR_SHIFT  2
 
@@ -75,6 +75,13 @@ typedef struct {
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
 } Sim;
 
+unsigned int get_mat(Cell cell);
+int is_mat(Cell cell, Material mat);
+unsigned int get_prev(Cell cell);
+void set_prev(Cell *cell, unsigned int prev);
+void flip_prev(Cell *cell);
+int is_dirty(Cell cell);
+
 void sim_create(Sim *sim);
 int sim_size(Sim *sim);
 void clear(Sim *sim);
@@ -84,7 +91,6 @@ void put_sand(Sim *sim, int x, int y);
 void put_sand_batch(Sim *sim, int sx, int ex, int sy, int ey);
 void put_sand_circle(Sim *sim, int x, int y, int r);
 void update(Sim *sim, unsigned int dir);
-int run(Sim *sim);
 
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
 #define CELL(X, Y) sim->cells[Y][X]

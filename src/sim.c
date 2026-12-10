@@ -31,17 +31,26 @@ void set_mat(Cell *dest, Cell src) {
     dest->raw |= get_mat(src);
 }
 
-unsigned int get_seen(Cell cell) {
-    return (cell.raw & SEEN_MASK) >> SEEN_SHIFT;
+void set_mat_value(Cell *cell, Material mat) {
+    empty(cell);
+    cell->raw |= mat;
 }
 
-// `unseen` should be unshifted mask of seen bit.
-int is_seen(Cell cell, int unseen) {
-    return get_seen(cell) != unseen;
+unsigned int get_prev(Cell cell) {
+    return (cell.raw & PREV_MASK) >> PREV_SHIFT;
 }
 
-void flip_seen(Cell *cell) {
-    cell->raw ^= SEEN_MASK;
+void set_prev(Cell *cell, unsigned int prev) {
+    cell->raw &= ~PREV_MASK;
+    cell->raw |= (prev << PREV_SHIFT) & PREV_MASK;
+}
+
+void flip_prev(Cell *cell) {
+    cell->raw ^= PREV_MASK;
+}
+
+int is_dirty(Cell cell) {
+    return get_mat(cell) != get_prev(cell);
 }
 
 unsigned int get_dir(Cell cell) {
@@ -107,6 +116,7 @@ void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
 }
 
 void move_cell(Cell *to, Cell *from) {
+    // set_prev(from, get_mat(*from));
     set_mat(to, *from);
     set_dir(to, get_dir(*from));
     empty(from);
@@ -117,7 +127,10 @@ void move_cell(Cell *to, Cell *from) {
 
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
-    clear(sim);
+
+    for (int y = 0; y < SIM_HEIGHT; y++)
+        for (int x = 0; x < SIM_WIDTH; x++)
+            CELL(x, y).raw = 0u;
 }
 
 int sim_size(Sim *sim) {
@@ -126,8 +139,10 @@ int sim_size(Sim *sim) {
 
 void clear(Sim *sim) {
     for (int y = 0; y < SIM_HEIGHT; y++)
-        for (int x = 0; x < SIM_WIDTH; x++)
-            CELL(x, y).raw = 0u;
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            set_mat_value(&CELL(x, y), EMPTY);
+            clear_dir(&CELL(x, y));
+        }
 }
 
 void pause(Sim *sim) {
@@ -142,6 +157,7 @@ void put_sand(Sim *sim, int x, int y) {
     if (x < 0 || x >= SIM_WIDTH || y < 0 || y >= SIM_HEIGHT)
         return;
 
+    // set_prev(&CELL(x, y), get_mat(CELL(x, y)));
     sand(&CELL(x, y));
 }
 
@@ -167,10 +183,10 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
         y < 0 || y >= SIM_HEIGHT)
         return;
     
-    const Cell cell = CELL(x, y);
-    unsigned int acc = (get_dir(cell) + dir) & DIR_MOD;
+    Cell *cell = &CELL(x, y);
+    unsigned int acc = (get_dir(*cell) + dir) & DIR_MOD;
 
-    switch (get_mat(cell)) {
+    switch (get_mat(*cell)) {
         case EMPTY: break;
         case SAND: {
             int dx, dy;
@@ -179,16 +195,16 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
 
             // Move D
             if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
-                set_dir(&CELL(x, y), acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+                set_dir(cell, acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), cell);
             // Move R
             } else if (get_rel_coord(phy_dir + sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
-                set_dir(&CELL(x, y), acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+                set_dir(cell, acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), cell);
             // Move L
             } else if (get_rel_coord(phy_dir - sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
-                set_dir(&CELL(x, y), acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), &CELL(x, y));
+                set_dir(cell, acc - phy_dir);
+                move_cell(&CELL(x + dx, y + dy), cell);
             }
         }
     }
@@ -224,10 +240,6 @@ void update(Sim *sim, unsigned int dir) {
                       dy > 0 ? SIM_HMAX - row : row, dir);
         }
     }
-}
-
-int run(Sim *sim) {
-    // TODO: impl this
 }
 
 // #ifdef NDEBUG

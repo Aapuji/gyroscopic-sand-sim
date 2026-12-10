@@ -1,5 +1,168 @@
 #include "render.h"
 
-// void render(grain grid[GRID_SIZE][GRID_SIZE]) {
-//     printf("Rendering...\n");
-// }
+// #ifdef NDEBUG
+    #include <stdio.h>
+// #endif
+
+void frame(Sim *sim, unsigned int dir, int speed) {
+    for (int i = 0; i < speed; i++)
+        update(sim, dir);
+}
+
+// Idea is: 
+//   step() sets PREV bit to be material of it before the step. 
+//   If that value is different from current material, then the cell is "dirty." 
+//   If the cell is dirty, then we want to draw it. So instead of only creating mesh for cells that are SAND, we take for those that are dirty.
+//   After updating the cell, we set it to being clean. This means it will be skipped over.
+
+int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {    
+    int n = 0;
+    
+    for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            if (!is_dirty(CELL(x, y)))
+                continue;
+
+            const Material mat = get_mat(CELL(x, y));
+            
+            int i = 1;
+            while (x + i < SIM_WIDTH) {
+                Cell cell = CELL(x + i, y);
+
+                if (get_mat(cell) != mat || !is_dirty(cell))
+                    break;
+
+                i++;
+            }
+
+            int j = 1;
+            for (; y + j < SIM_HEIGHT; j++) {                
+                int k = 0;
+                for (; k < i; k++) {
+                    const Cell cell = CELL(x + k, y + j);
+                    if (get_mat(cell) != mat || !is_dirty(cell))
+                        break;
+                }
+
+                if (k != i)
+                    break;
+            }
+
+            fill(
+                x * CELL_SIZE, 
+                y * CELL_SIZE, 
+                i * CELL_SIZE, 
+                j * CELL_SIZE, 
+                mat
+            ); 
+            n++;
+
+            for (int dy = 0; dy < j; dy++) {
+                for (int dx = 0; dx < i; dx++) {
+                    set_prev(&CELL(x + dx, y + dy), mat);
+                }
+            }
+
+            x += i - 1;
+        }
+    }
+
+    int remaining = 0;
+
+    for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            if (is_dirty(CELL(x, y)))
+                remaining++;
+        }
+    }
+
+    printf("Remaining dirty cells: %d\n", remaining);
+
+    return n;
+}
+
+// #ifdef NDEBUG
+    static FakeLCD lcd;
+
+    static Color mat_color(Material mat) {
+        switch (mat) {
+            case EMPTY: return (Color) { 0, 0, 0 };
+            case SAND: return (Color) { 255, 255, 0 };
+            default: return (Color) { 255, 0, 255 };
+        }
+    }
+
+    void lcd_create() {
+        for (int y = 0; y < BASE_HEIGHT; y++)
+            for (int x = 0; x < BASE_WIDTH; x++)
+                lcd.pixels[y][x] = mat_color(EMPTY);
+    }
+
+    void fill_rect(int x, int y, int width, int height, Material mat) {
+        for (int j = y; j < y + height; j++)
+            for (int i = x; i < x + width; i++)
+                lcd.pixels[j][i] = mat_color(mat);
+    }
+
+    int save_lcd_bmp(const char *path) {
+        FILE *file = fopen(path, "wb");
+        if (!file)
+            return -1;
+        
+        // Header
+        #pragma pack(push, 1)
+        typedef struct {
+            const uint32_t bc_size;
+            const uint16_t bc_width;
+            const uint16_t bc_height;
+            const uint16_t bc_planes;
+            const uint16_t bc_bit_count;
+        } BitmapCoreHeader;
+
+        typedef struct {
+            const uint8_t bf_type0;
+            const uint8_t bf_type1;
+            const uint32_t bf_size;
+            const uint16_t bf_res1;
+            const uint16_t bf_res2;
+            const uint32_t bf_off_bits;
+        } BitmapFileHeader;
+        #pragma pack(pop)
+
+        const uint32_t size = 26 + BASE_HEIGHT * BASE_WIDTH * 24;
+        const BitmapFileHeader bmphead = {
+            .bf_type0 = 'B',
+            .bf_type1 = 'M',
+            .bf_size = size,
+            .bf_res1 = 0,
+            .bf_res2 = 0,
+            .bf_off_bits = 26
+        };
+        const BitmapCoreHeader dibhead = {
+            .bc_size = 12,
+            .bc_width = BASE_WIDTH,
+            .bc_height = BASE_HEIGHT,
+            .bc_planes = 1,
+            .bc_bit_count = 24
+        };
+        fwrite((uint8_t *) &bmphead, 1, sizeof(BitmapFileHeader), file);
+        fwrite((uint8_t *) &dibhead, 1, sizeof(BitmapCoreHeader), file);
+
+        // Data (bottom to top)
+        for (int y = BASE_HEIGHT - 1; y >= 0; y--) {
+            for (int x = 0; x < BASE_WIDTH; x++) {
+                uint8_t bgr[] = {lcd.pixels[y][x].b, lcd.pixels[y][x].g, lcd.pixels[y][x].r};
+                if (fwrite(bgr, sizeof(uint8_t), 3, file) != 3) {
+                    fclose(file);
+                    return -1;
+                }
+            }
+        }
+
+        int success = !ferror(file);
+        if (fclose(file) != 0)
+            success = 0;
+        
+        return success ? 0 : -1;
+    }
+// #endif
