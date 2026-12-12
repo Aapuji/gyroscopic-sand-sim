@@ -75,7 +75,7 @@ typedef struct {
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
 } Sim;
 
-unsigned int get_mat(Cell cell);
+Material get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
 unsigned int get_prev(Cell cell);
 void set_prev(Cell *cell, unsigned int prev);
@@ -101,6 +101,12 @@ void update(Sim *sim, unsigned int dir);
 #define PHCELL(X, Y) (                                      \
     (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
         ? (Cell) { .raw=SAND }                              \
+        : CELL(X, Y)                                        \
+)
+
+#define PHCELL_EMPTY(X, Y) (                                \
+    (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
+        ? (Cell) { .raw=EMPTY }                             \
         : CELL(X, Y)                                        \
 )
 

@@ -18,7 +18,7 @@ void empty(Cell *cell) {
     cell->raw &= ~MAT_MASK;
 }
 
-unsigned int get_mat(Cell cell) {
+Material get_mat(Cell cell) {
     return cell.raw & MAT_MASK;
 }
 

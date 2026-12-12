@@ -1,4 +1,5 @@
 #include "render.h"
+#include "sim.h"
 
 // #ifdef NDEBUG
     #include <stdio.h>
@@ -7,6 +8,27 @@
 void frame(Sim *sim, unsigned int dir, int speed) {
     for (int i = 0; i < speed; i++)
         update(sim, dir);
+}
+
+int should_grow_quad(Sim *sim, Cell cell, Material quad_mat, int x, int y) {
+    int cell_and_quad_are_same = is_mat(cell, quad_mat);
+    switch (quad_mat) {
+        case EMPTY:
+            return cell_and_quad_are_same;
+        case SAND:
+            int nearby_material_sum = 0;
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
+                    if (i == 0 && j == 0) {
+                        continue;
+                    }
+                    nearby_material_sum += get_mat(CELL(x + j, y + i));
+                }
+            }
+            printf("X: %i, Y: %i: count: %i\n", x, y, nearby_material_sum);
+
+            return cell_and_quad_are_same || nearby_material_sum >= GREEDY_NEIGHBOR_THRESHOLD;
+    }
 }
 
 // Idea is: 
@@ -25,45 +47,52 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
 
             const Material mat = get_mat(CELL(x, y));
             
-            int i = 1;
-            while (x + i < SIM_WIDTH) {
-                Cell cell = CELL(x + i, y);
+            int quad_length = 1;
+            while (x + quad_length < SIM_WIDTH) {
+                Cell cell = CELL(x + quad_length, y);
 
-                if (get_mat(cell) != mat || !is_dirty(cell))
+                if (!should_grow_quad(sim, cell, mat, x + quad_length, y))
                     break;
 
-                i++;
+                quad_length++;
             }
 
-            int j = 1;
-            for (; y + j < SIM_HEIGHT; j++) {                
+            int quad_height = 1;
+            for (; y + quad_height < SIM_HEIGHT; quad_height++) {                
                 int k = 0;
-                for (; k < i; k++) {
-                    const Cell cell = CELL(x + k, y + j);
-                    if (get_mat(cell) != mat || !is_dirty(cell))
-                        break;
+                for (; k < quad_length; k++) {
+                    const Cell cell = CELL(x + k, y + quad_height);
+
+                    int res = should_grow_quad(sim, cell, mat, x + k, y + quad_height);
+                    if (!res)
+                            break;
                 }
 
-                if (k != i)
+                if (k != quad_length)
                     break;
             }
+
+            printf("Quad @ (%i, %i): len: %i, height: %i\n", x, y, quad_length, quad_height);
 
             fill(
                 x * CELL_SIZE, 
                 y * CELL_SIZE, 
-                i * CELL_SIZE, 
-                j * CELL_SIZE, 
+                quad_length * CELL_SIZE, 
+                quad_height * CELL_SIZE, 
                 mat
             ); 
             n++;
 
-            for (int dy = 0; dy < j; dy++) {
-                for (int dx = 0; dx < i; dx++) {
-                    set_prev(&CELL(x + dx, y + dy), mat);
+            for (int dy = 0; dy < quad_height; dy++) {
+                for (int dx = 0; dx < quad_length; dx++) {
+                    Cell cell = CELL(x + dx, y + dy);
+                    if (is_mat(cell, mat)) {
+                        set_prev(&cell, !get_mat(cell));
+                    }
                 }
             }
 
-            x += i - 1;
+            x += quad_length - 1;
         }
     }
 

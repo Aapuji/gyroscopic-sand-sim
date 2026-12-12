@@ -8,6 +8,7 @@
 #include "sim.h"
 
 #define SPEED 1
+#define GREEDY_NEIGHBOR_THRESHOLD 6
 
 // Takes in the `sim` and calls the given `fill_rect` function with the quad's position and dimensions.
 // Returns number of calls to `fill_rect`.

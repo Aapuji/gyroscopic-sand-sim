@@ -13,7 +13,15 @@ int main(void) {
     Sim sim;
     sim_create(&sim);
 
-    put_sand_circle(&sim, SIM_WIDTH / 2, SIM_HEIGHT / 2, SIM_WIDTH / 4);
+    // put_sand_circle(&sim, SIM_WIDTH / 2, SIM_HEIGHT / 2, SIM_WIDTH / 4);
+    for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+            if (i == 0 && j == 0) {
+                continue;
+            }
+            put_sand(&sim, SIM_WIDTH/2 + i, SIM_HEIGHT/2 + j);
+        }
+    }
     const int n_start = mesh_sim(&sim, fill_rect);
 
 
@@ -23,10 +31,23 @@ int main(void) {
         return 1;
     }
 
-    unpause(&sim);
-    for (int i = 0; i < 500; i++)
-        update(&sim, UP - 3);
-    pause(&sim);
+    /* unpause(&sim);
+    unsigned int dir = UP - 3;
+    for (int i = 0; i < 600; i++) {
+        update(&sim, dir);
+        if (i == 300) {
+            dir = DOWN_LEFT + 1;
+        }
+        if (i % 20 == 0) {
+            char name_buf[64] = {0};
+            printf("ITER @%i: Quads generated: %i\n", i, mesh_sim(&sim, fill_rect));
+            sprintf(name_buf, "out/sim-step-debug-%i.bmp", i);
+
+            // save_sim_bmp(name_buf, &sim);
+            save_lcd_bmp(name_buf);
+        }
+    }
+    pause(&sim); */
     
     const int n_step = mesh_sim(&sim, fill_rect);
 

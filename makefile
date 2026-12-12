@@ -4,6 +4,7 @@ OBJ_PATH := obj
 SRC_PATH := src
 DBG_PATH := debug
 INC_PATH := include
+OUT_PATH := out
 
 # Tool macros
 CC := gcc
@@ -49,6 +50,7 @@ makedir:
 	@if not exist "$(BIN_PATH)" mkdir "$(BIN_PATH)"
 	@if not exist "$(OBJ_PATH)" mkdir "$(OBJ_PATH)"
 	@if not exist "$(DBG_PATH)" mkdir "$(DBG_PATH)"
+	@if not exist "$(OUT_PATH)" mkdir "$(OUT_PATH)"
 
 $(TARGET): | makedir
 $(TARGET_DEBUG): | makedir
