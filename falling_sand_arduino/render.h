@@ -13,6 +13,12 @@
 
 #define SPEED 1
 
+typedef struct {
+    int num_quads;
+    int dirty_pixels;
+    int clean_pixels;
+} MeshStats;
+
 // Takes in the `sim` and calls the given `fill_rect` function with the quad's position and dimensions.
 // Returns number of calls to `fill_rect`.
 int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat));

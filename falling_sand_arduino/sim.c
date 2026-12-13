@@ -29,24 +29,12 @@ void set_mat_value(Cell *cell, Material mat) {
     cell->raw |= mat;
 }
 
-unsigned int get_prev(Cell cell) {
-    return (cell.raw & PREV_MASK) >> PREV_SHIFT;
+void set_dirty(Cell *cell, unsigned int dirty) {
+    cell->raw &= ~DIRTY_MASK;
+    cell->raw |= (dirty << DIRTY_SHIFT) & DIRTY_MASK;
 }
 
-void set_prev(Cell *cell, unsigned int prev) {
-    cell->raw &= ~PREV_MASK;
-    cell->raw |= (prev << PREV_SHIFT) & PREV_MASK;
-}
-
-void flip_prev(Cell *cell) {
-    cell->raw ^= PREV_MASK;
-}
-
-int is_dirty(Cell cell) {
-    return get_mat(cell) != get_prev(cell);
-}
-
-unsigned int get_dir(Cell cell) {
+unsigned int get_dirty(Cell cell) {
     return (cell.raw & DIR_MASK) >> DIR_SHIFT;
 }
 
@@ -57,6 +45,10 @@ void clear_dir(Cell *cell) {
 void set_dir(Cell *cell, unsigned int dir) {
     clear_dir(cell);
     cell->raw |= dir << DIR_SHIFT;
+}
+
+unsigned int get_dir(Cell cell) {
+    return (cell.raw & DIR_MASK) >> DIR_SHIFT;
 }
 
 unsigned int dir_min(unsigned int dir) {
@@ -175,7 +167,7 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
         return;
     
     Cell *cell = &CELL(x, y);
-    unsigned int acc = (get_dir(*cell) + dir) & DIR_MOD;
+    unsigned int acc = (get_dirty(*cell) + dir) & DIR_MOD;
 
     switch (get_mat(*cell)) {
         case EMPTY: break;

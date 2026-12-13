@@ -27,7 +27,7 @@
 Sim sim;
 Adafruit_TFTLCD tft(LCD_CS, LCD_CD, LCD_WR, LCD_RD, LCD_RESET);
 
-uint16_t quad_col = 0x0003;
+uint16_t quad_col = 0;
 
 void fill(int x, int y, int width, int height, Material mat) {
   uint16_t col;
@@ -37,7 +37,14 @@ void fill(int x, int y, int width, int height, Material mat) {
       break;
     case SAND:
       // col = YELLOW;
-      col = quad_col += 4;
+      if (quad_col == 0) {
+        col = RED;
+      } else if (quad_col == 1) {
+        col = YELLOW;
+      } else {
+        col = MAGENTA;
+      }
+      quad_col = (quad_col + 1) % 3;
   }
 
   tft.fillRect(x, y, width, height, col);
@@ -55,15 +62,31 @@ void setup() {
   tft.begin(0x8357);
   tft.fillScreen(BLACK);
   unpause(&sim);
-}
 
-void loop() {
-  int start_time = millis();
-  frame(&sim, UP - 3, 1);
+  frame(&sim, UP - 3, 250);
   int num_quads = mesh_sim(&sim, fill);
   Serial.print("Num quads: ");
-  Serial.print(num_quads);
+  Serial.println(num_quads);
+}
 
-  Serial.print(" | Frame duration: ");
-  Serial.println(millis() - start_time);
+int i = 0;
+
+void loop() {
+  if (i < 250) {
+    int start_time = millis();
+    frame(&sim, UP - 3, 1);
+    int clean_pixels = mesh_sim(&sim, fill);
+    // Serial.print("Num dirty: ");
+    // Serial.print(stats.dirty_pixels);
+
+    Serial.print("Total pixels: ");
+    Serial.print(clean_pixels);
+
+    // Serial.print(" | Num quads: ");
+    // Serial.print(stats.num_quads);
+
+    Serial.print(" | Frame duration: ");
+    Serial.println(millis() - start_time);
+  }
+  i++;
 }

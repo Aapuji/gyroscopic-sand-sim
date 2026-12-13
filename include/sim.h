@@ -77,9 +77,7 @@ typedef struct {
 
 unsigned int get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
-unsigned int get_prev(Cell cell);
-void set_prev(Cell *cell, unsigned int prev);
-void flip_prev(Cell *cell);
+unsigned int set_dirty(Cell cell, unsigned int dirty);
 int is_dirty(Cell cell);
 
 void sim_create(Sim *sim);

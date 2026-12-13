@@ -30,7 +30,7 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | PREV  |  MAT  |
+ * |                   DIRECTION                   | DIRTY |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:2 are the direction accumulation that the particle experiences
@@ -42,8 +42,8 @@ typedef struct {
 } Cell;
 
 #define MAT_MASK   0x1u
-#define PREV_MASK  0x2u
-#define PREV_SHIFT 1
+#define DIRTY_MASK  0x2u
+#define DIRTY_SHIFT 1
 #define DIR_MASK   0xFCu
 #define DIR_SHIFT  2
 
@@ -77,11 +77,8 @@ typedef struct {
 
 Material get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
-unsigned int get_prev(Cell cell);
-void set_prev(Cell *cell, unsigned int prev);
-void flip_prev(Cell *cell);
-int is_dirty(Cell cell);
-
+void set_dirty(Cell *cell, unsigned int dirty);
+unsigned int get_dirty(Cell cell);
 void sim_create(Sim *sim);
 int sim_size(Sim *sim);
 void clear(Sim *sim);
