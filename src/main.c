@@ -22,7 +22,10 @@ int main(void) {
     //         put_sand(&sim, SIM_WIDTH/2 + i, SIM_HEIGHT/2 + j);
     //     }
     // }
-    const int n_start = mesh_sim(&sim, fill_rect);
+    long long total = mesh_sim(&sim, fill_rect);
+    int max = total;
+    int count = 1;
+    printf("ITER @0: Quads generated %i\n", total);
 
     if (save_lcd_bmp("out/sim-start-debug.bmp") != 0) {
         fprintf(stderr, "Make sure you have an out/ directory,");
@@ -39,7 +42,12 @@ int main(void) {
         }
         if (i % 20 == 0) {
             char name_buf[64] = {0};
-            printf("ITER @%i: Quads generated: %i\n", i, mesh_sim(&sim, fill_rect));
+            int n = mesh_sim(&sim, fill_rect);
+            if (n > max)
+                max = n;
+            total += n;
+            count++;
+            printf("ITER @%i: Quads generated: %i\n", i, n);
             sprintf(name_buf, "out/sim-step-debug-%i.bmp", i);
 
             // save_sim_bmp(name_buf, &sim);
@@ -47,7 +55,7 @@ int main(void) {
         }
     }
     pause(&sim);
-    
-    printf("Done!\nQuads @ Start: %d\n", n_start);
+
+    printf("Done!\n== STATS ==\nMax Quads: %i\nAvg Quads: %.2f\nFrames: %i\n", max, (double) total / count, count);
     return 0;
 }
