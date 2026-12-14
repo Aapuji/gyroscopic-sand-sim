@@ -99,7 +99,7 @@ void update(Sim *sim, unsigned int dir);
 // However, based on `MAT`, certain responses could mean that `CELL(X, Y)` is a valid lvalue.
 #define PHCELL_MAT(X, Y, MAT) (                         \
     (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
-        ? (Cell) { .raw=MATNAME }                           \
+        ? (Cell) { .raw=MAT }                           \
         : CELL(X, Y)                                        \
 )
 
