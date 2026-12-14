@@ -10,22 +10,23 @@ void frame(Sim *sim, unsigned int dir, int speed) {
         update(sim, dir);
 }
 
-int should_grow_quad(Sim *sim, Cell cell, Material quad_mat, int x, int y) {
+int should_grow_quad(Sim *sim, Material quad_mat, int x, int y) {
+    Cell cell = CELL(x, y);
     int cell_and_quad_are_same = is_mat(cell, quad_mat);
     switch (quad_mat) {
         case EMPTY:
             return cell_and_quad_are_same;
         case SAND:
-            int nearby_material_sum = 0;
-            for (int i = -1; i <= 1; i++) {
-                for (int j = -1; j <= 1; j++) {
-                    if (i == 0 && j == 0) {
+            unsigned int nearby_material_sum = 0u;
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    if (dx == 0 && dy == 0)
                         continue;
-                    }
-                    nearby_material_sum += get_mat(CELL(x + j, y + i));
+                    
+                    nearby_material_sum += (unsigned int) get_mat(EPHCELL(x + dx, y + dy));
                 }
             }
-            printf("X: %i, Y: %i: count: %i\n", x, y, nearby_material_sum);
+            // printf("X: %i, Y: %i: count: %i\n", x, y, nearby_material_sum);
 
             return cell_and_quad_are_same || nearby_material_sum >= GREEDY_NEIGHBOR_THRESHOLD;
     }
@@ -47,65 +48,56 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
 
             const Material mat = get_mat(CELL(x, y));
             
-            int quad_length = 1;
-            while (x + quad_length < SIM_WIDTH) {
-                Cell cell = CELL(x + quad_length, y);
+            int width = 1;
+            for (; 
+                x + width < SIM_WIDTH && should_grow_quad(sim, mat, x + width, y); 
+                width++
+            );
 
-                if (!should_grow_quad(sim, cell, mat, x + quad_length, y))
-                    break;
-
-                quad_length++;
-            }
-
-            int quad_height = 1;
-            for (; y + quad_height < SIM_HEIGHT; quad_height++) {                
+            int height = 1;
+            for (; y + height < SIM_HEIGHT; height++) {                
                 int k = 0;
-                for (; k < quad_length; k++) {
-                    const Cell cell = CELL(x + k, y + quad_height);
+                for (;
+                    k < width && should_grow_quad(sim, mat, x + k, y + height);
+                    k++
+                );
 
-                    int res = should_grow_quad(sim, cell, mat, x + k, y + quad_height);
-                    if (!res)
-                            break;
-                }
-
-                if (k != quad_length)
+                if (k != width)
                     break;
             }
 
-            printf("Quad @ (%i, %i): len: %i, height: %i\n", x, y, quad_length, quad_height);
+            // printf("Quad @ (%i, %i): len: %i, height: %i\n", x, y, width, height);
 
             fill(
                 x * CELL_SIZE, 
                 y * CELL_SIZE, 
-                quad_length * CELL_SIZE, 
-                quad_height * CELL_SIZE, 
+                width * CELL_SIZE, 
+                height * CELL_SIZE, 
                 mat
             ); 
             n++;
 
-            for (int dy = 0; dy < quad_height; dy++) {
-                for (int dx = 0; dx < quad_length; dx++) {
-                    Cell cell = CELL(x + dx, y + dy);
-                    if (is_mat(cell, mat)) {
-                        set_prev(&cell, !get_mat(cell));
-                    }
+            for (int dy = 0; dy < height; dy++) {
+                for (int dx = 0; dx < width; dx++) {
+                    Cell *cell = &CELL(x + dx, y + dy);
+                    set_prev(cell, get_mat(*cell));
                 }
             }
 
-            x += quad_length - 1;
+            x += width - 1;
         }
     }
 
-    int remaining = 0;
+    // int remaining = 0;
 
-    for (int y = 0; y < SIM_HEIGHT; y++) {
-        for (int x = 0; x < SIM_WIDTH; x++) {
-            if (is_dirty(CELL(x, y)))
-                remaining++;
-        }
-    }
+    // for (int y = 0; y < SIM_HEIGHT; y++) {
+    //     for (int x = 0; x < SIM_WIDTH; x++) {
+    //         if (is_dirty(CELL(x, y)))
+    //             remaining++;
+    //     }
+    // }
 
-    printf("Remaining dirty cells: %d\n", remaining);
+    // printf("Remaining dirty cells: %d\n", remaining);
 
     return n;
 }

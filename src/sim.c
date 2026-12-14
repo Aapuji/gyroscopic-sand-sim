@@ -18,7 +18,7 @@ void empty(Cell *cell) {
     cell->raw &= ~MAT_MASK;
 }
 
-Material get_mat(Cell cell) {
+unsigned int get_mat(Cell cell) {
     return cell.raw & MAT_MASK;
 }
 
@@ -43,10 +43,6 @@ unsigned int get_prev(Cell cell) {
 void set_prev(Cell *cell, unsigned int prev) {
     cell->raw &= ~PREV_MASK;
     cell->raw |= (prev << PREV_SHIFT) & PREV_MASK;
-}
-
-void flip_prev(Cell *cell) {
-    cell->raw ^= PREV_MASK;
 }
 
 int is_dirty(Cell cell) {

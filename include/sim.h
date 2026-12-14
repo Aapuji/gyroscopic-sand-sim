@@ -30,11 +30,11 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | PREV  |  MAT  |
+ * |                   DIRECTION                   | DIRTY |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:2 are the direction accumulation that the particle experiences
- * - Bit 1 is the prev material of the cell (when in the step), and is clobbered by the mesher for its own purpose
+ * - Bit 1 is the previous material; the cell is considered dirty if it has changed and thus is different from current material, and clean if it has not
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
 typedef struct {
@@ -79,7 +79,6 @@ Material get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
 unsigned int get_prev(Cell cell);
 void set_prev(Cell *cell, unsigned int prev);
-void flip_prev(Cell *cell);
 int is_dirty(Cell cell);
 
 void sim_create(Sim *sim);
@@ -95,7 +94,7 @@ void update(Sim *sim, unsigned int dir);
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
 #define CELL(X, Y) sim->cells[Y][X]
 
-// Macro to get cell or yield a phantom border cell.
+// Macro to get cell or yield a phantom/phony border cell.
 // Not valid lvalue.
 // Phantom cell will always be `SAND`. Thus if `PHCELL(x, y)` is `EMPTY` it must be a valid cell and thus can be a valid lvalue with `CELL(x, y)`.
 #define PHCELL(X, Y) (                                      \
@@ -104,7 +103,7 @@ void update(Sim *sim, unsigned int dir);
         : CELL(X, Y)                                        \
 )
 
-#define PHCELL_EMPTY(X, Y) (                                \
+#define EPHCELL(X, Y) (                                \
     (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
         ? (Cell) { .raw=EMPTY }                             \
         : CELL(X, Y)                                        \
