@@ -96,18 +96,22 @@ void update(Sim *sim, unsigned int dir);
 
 // Macro to get cell or yield a phantom/phony border cell.
 // Not valid lvalue.
-// Phantom cell will always be `SAND`. Thus if `PHCELL(x, y)` is `EMPTY` it must be a valid cell and thus can be a valid lvalue with `CELL(x, y)`.
-#define PHCELL(X, Y) (                                      \
+// However, based on `MAT`, certain responses could mean that `CELL(X, Y)` is a valid lvalue.
+#define PHCELL_MAT(X, Y, MAT) (                         \
     (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
-        ? (Cell) { .raw=SAND }                              \
+        ? (Cell) { .raw=MATNAME }                           \
         : CELL(X, Y)                                        \
 )
 
-#define EPHCELL(X, Y) (                                \
-    (X) < 0 || (X) > SIM_WMAX || (Y) < 0 || (Y) > SIM_HMAX  \
-        ? (Cell) { .raw=EMPTY }                             \
-        : CELL(X, Y)                                        \
-)
+// Macro to get cell or yield a phantom/phony border cell.
+// Not valid lvalue.
+// Phantom cell will always be `SAND`. Thus if `PHCELL(x, y)` is `EMPTY` it must be a valid cell and thus can be a valid lvalue with `CELL(x, y)`.
+#define PHCELL(X, Y) PHCELL_MAT(X, Y, SAND)
+
+// Macro to get cell or yield a phantom/phony border cell, with phony cell being EMPTY
+// Not valid lvalue.
+// Phantom cell will always be `EMPTY`.
+#define EPHCELL(X, Y) PHCELL_MAT(X, Y, EMPTY)
 
 // #ifdef NDEBUG
     // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
