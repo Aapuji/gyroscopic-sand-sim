@@ -15,10 +15,15 @@
 #define DIRTY_RATIO    2
 #define HOLE_RATIO     8
 
+#define DILATION_BORD 0u
+#define EROSION_BORD  0xFFFFFFFFu
+#define MORPH_W       ((SIM_WIDTH + 31) / 32) // ceil(SIM_WIDTH / 32)
+#define TAIL          (SIM_WIDTH & 31)
+#define LAST          (TAIL == 0 ? EROSION : (1u << TAIL) - 1)
+#define PAD           (~LAST)
+
 // Takes in the `sim` and calls the given `fill_rect` function with the quad's position and dimensions.
 // Returns number of calls to `fill_rect`.
-
-
 
 int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat));
 

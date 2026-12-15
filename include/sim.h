@@ -80,6 +80,7 @@ typedef struct {
 
 Material get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
+void set_mat_value(Cell *cell, Material mat);
 unsigned int get_prev(Cell cell);
 void set_prev(Cell *cell, unsigned int prev);
 
