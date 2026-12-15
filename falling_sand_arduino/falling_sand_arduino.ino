@@ -47,7 +47,7 @@ void fill(int x, int y, int width, int height, Material mat) {
       quad_col = (quad_col + 1) % 3;
   }
 
-  tft.fillRect(x, y, width, height, col);
+  tft.fillRect(x * CELL_SIZE, y * CELL_SIZE, width * CELL_SIZE, height * CELL_SIZE, col);
 }
 
 void setup() {
@@ -63,24 +63,23 @@ void setup() {
   tft.fillScreen(BLACK);
   unpause(&sim);
 
-  frame(&sim, UP - 3, 250);
-  int num_quads = mesh_sim(&sim, fill);
-  Serial.print("Num quads: ");
-  Serial.println(num_quads);
+  // int num_quads = mesh_sim(&sim, fill);
+  // Serial.print("Num quads: ");
+  // Serial.println(num_quads);
 }
 
 int i = 0;
 
 void loop() {
-  if (i < 250) {
+  if (i < 100) {
     int start_time = millis();
     frame(&sim, UP - 3, 1);
     int clean_pixels = mesh_sim(&sim, fill);
     // Serial.print("Num dirty: ");
     // Serial.print(stats.dirty_pixels);
 
-    Serial.print("Total pixels: ");
-    Serial.print(clean_pixels);
+    // Serial.print("Total pixels: ");
+    // Serial.print(clean_pixels);
 
     // Serial.print(" | Num quads: ");
     // Serial.print(stats.num_quads);

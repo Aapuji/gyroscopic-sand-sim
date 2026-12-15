@@ -18,16 +18,17 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
     for (int y_cell = 0; y_cell < SIM_HEIGHT; y_cell++) {
         for (int x_cell = 0; x_cell < SIM_WIDTH; x_cell++) {
             total ++;
-            if (get_dirty(CELL(x_cell, y_cell))) {
+            if (!is_dirty(CELL(x_cell, y_cell))) {
                 dirty_pixels ++;
                 continue;
             }
             clean_pixels ++;
 
-            Material current_quad_mat = get_mat(CELL(x_cell, y_cell));
+            Material current_quad_mat = (Material) get_mat(CELL(x_cell, y_cell));
             int quad_length = 1;
             for (; quad_length < SIM_WIDTH - x_cell; quad_length++) {
-                if (!is_mat(CELL(x_cell + quad_length, y_cell), current_quad_mat)) {
+                Cell cur_cell = CELL(x_cell + quad_length, y_cell);
+                if (!is_mat(cur_cell, current_quad_mat) || !is_dirty(cur_cell)) {
                     break;
                 }
             }
@@ -36,7 +37,8 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
             int done = 0;
             for (; quad_height < SIM_HEIGHT - y_cell; quad_height++) {
                 for (int row_scan = 0; row_scan < quad_length; row_scan++) {
-                    if (!is_mat(CELL(x_cell + row_scan, y_cell + quad_height), current_quad_mat)) {
+                    Cell cur_cell = CELL(x_cell + row_scan, y_cell + quad_height);
+                    if (!is_mat(cur_cell, current_quad_mat) || !is_dirty(cur_cell)) {
                         done = 1;
                         break;
                     }
@@ -46,27 +48,32 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
                 }
             }
 
-            fill(x_cell, y_cell, quad_length, quad_height, current_quad_mat);
-
             // stats.num_quads++;
 
             for (int i = 0; i < quad_length; i++) {
                 for (int j = 0; j < quad_height; j++) {
-                    Cell current_cell = CELL(x_cell + i, y_cell + j);
-                    set_dirty(&current_cell, 1);
+                    Cell *current_cell = &CELL(x_cell + i, y_cell + j);
+                    set_prev(current_cell, current_quad_mat);
                 }
             }
 
+            fill(x_cell, y_cell, quad_length, quad_height, current_quad_mat);
+            x_cell += quad_length;
+            // if (total == 5)
+            //     return -1;
+
         }
     }
 
+    /* int cleaned = 7;
     for (int y = 0; y < SIM_HEIGHT; y++) {
         for (int x = 0; x < SIM_WIDTH; x++) {
-            Cell cell = CELL(x, y);
-            set_dirty(&cell, 0);
+            Cell *cell = &CELL(x, y);
+            set_dirty(cell, 0);
+            cleaned ++;
         }
-    }
+    } */
 
-    return total;
+    return 7;
     // return num_quads;
 }

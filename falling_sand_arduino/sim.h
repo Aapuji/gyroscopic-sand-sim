@@ -1,6 +1,10 @@
 #ifndef SIM_H
 #define SIM_H
 
+// #ifdef __cplusplus
+// extern "C" {
+// #endif
+
 #include <stdint.h>
 
 // Dimensions of underlying display (ie. maximum resolution)
@@ -30,7 +34,7 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | DIRTY |  MAT  |
+ * |                   DIRECTION                   | PREV  |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:2 are the direction accumulation that the particle experiences
@@ -42,8 +46,8 @@ typedef struct {
 } Cell;
 
 #define MAT_MASK   0x1u
-#define DIRTY_MASK  0x2u
-#define DIRTY_SHIFT 1
+#define PREV_MASK  0x2u
+#define PREV_SHIFT 1
 #define DIR_MASK   0xFCu
 #define DIR_SHIFT  2
 
@@ -73,12 +77,16 @@ typedef enum {
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
+    int filled_cells_in_row[SIM_HEIGHT];
 } Sim;
 
-Material get_mat(Cell cell);
+unsigned int get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
-void set_dirty(Cell *cell, unsigned int dirty);
-unsigned int get_dirty(Cell cell);
+unsigned int get_prev(Cell cell);
+void set_prev(Cell *cell, unsigned int prev);
+void flip_prev(Cell *cell);
+int is_dirty(Cell cell);
+
 void sim_create(Sim *sim);
 int sim_size(Sim *sim);
 void clear(Sim *sim);
@@ -101,11 +109,8 @@ void update(Sim *sim, unsigned int dir);
         : CELL(X, Y)                                        \
 )
 
-// #ifdef NDEBUG
-    // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
-    
-    int save_sim_bmp(const char *path, Sim *sim);
+// #ifdef __cplusplus
+// }
 // #endif
-
 
 #endif
