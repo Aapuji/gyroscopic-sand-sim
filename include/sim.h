@@ -17,6 +17,7 @@
 
 #define MIN(A, B) (((A) < (B)) ? (A) : (B))
 #define MAX(A, B) (((A) < (B)) ? (B) : (A))
+#define CLAMP(X, LO, HI) MIN(MAX(X, LO), HI)
 
 typedef enum {
     PAUSED,
@@ -30,12 +31,14 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | DIRTY |  MAT  |
+ * |                   DIRECTION                   | PREFM |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
- * - Bits 7:2 are the direction accumulation that the particle experiences
- * - Bit 1 is the previous material; the cell is considered dirty if it has changed and thus is different from current material, and clean if it has not
- * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
+ * - Bits 7:2 are the direction accumulation that the particle experiences.
+ * - Bit 1 is the material that was rendered in the previous frame. 
+ *    - This may not necessarily be the previous material, because one frame may consist of many simulation updates.
+ *    -  Also because the mesher may do some shenanigans to optimize meshing which may actually change what is rendered.
+ * - Bit 0 is the material, which is either 0 (empty) or 1 (sand).
 */
 typedef struct {
     uint8_t raw;
@@ -79,7 +82,6 @@ Material get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
 unsigned int get_prev(Cell cell);
 void set_prev(Cell *cell, unsigned int prev);
-int is_dirty(Cell cell);
 
 void sim_create(Sim *sim);
 int sim_size(Sim *sim);

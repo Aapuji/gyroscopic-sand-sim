@@ -45,10 +45,6 @@ void set_prev(Cell *cell, unsigned int prev) {
     cell->raw |= (prev << PREV_SHIFT) & PREV_MASK;
 }
 
-int is_dirty(Cell cell) {
-    return get_mat(cell) != get_prev(cell);
-}
-
 unsigned int get_dir(Cell cell) {
     return (cell.raw & DIR_MASK) >> DIR_SHIFT;
 }

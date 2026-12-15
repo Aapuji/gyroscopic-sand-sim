@@ -10,25 +10,140 @@ void frame(Sim *sim, unsigned int dir, int speed) {
         update(sim, dir);
 }
 
-int should_grow_quad(Sim *sim, Material quad_mat, int x, int y) {
-    Cell cell = CELL(x, y);
-    int cell_and_quad_are_same = is_mat(cell, quad_mat);
-    switch (quad_mat) {
-        case EMPTY:
-            return cell_and_quad_are_same;
-        case SAND:
-            unsigned int nearby_material_sum = 0u;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dy = -1; dy <= 1; dy++) {
-                    if (dx == 0 && dy == 0)
-                        continue;
+// int should_grow_quad(Sim *sim, Material quad_mat, int x, int y) {
+//     Cell cell = CELL(x, y);
+//     int cell_and_quad_are_same = is_mat(cell, quad_mat);
+//     switch (quad_mat) {
+//         case EMPTY:
+//             return cell_and_quad_are_same;
+//         case SAND:
+//             if (cell_and_quad_are_same)
+//                 return 1;
+
+//             unsigned int nearby_material_sum = 0u;
+//             for (int dx = -1; dx <= 1; dx++) {
+//                 for (int dy = -1; dy <= 1; dy++) {
+//                     if (dx == 0 && dy == 0)
+//                         continue;
                     
-                    nearby_material_sum += (unsigned int) get_mat(EPHCELL(x + dx, y + dy));
+//                     nearby_material_sum += (unsigned int) get_mat(EPHCELL(x + dx, y + dy));
+//                 }
+//             }
+//             // printf("X: %i, Y: %i: count: %i\n", x, y, nearby_material_sum);
+
+//             return nearby_material_sum >= GREEDY_NEIGHBOR_THRESHOLD;
+//     }
+// }
+
+int check_neighbors(Sim *sim, int x, int y) {
+    int n = 0;
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            int nx = CLAMP(x + dx, 0, SIM_WMAX);
+            int ny = CLAMP(y + dy, 0, SIM_HMAX);
+
+            // same cell, not the surrounding ones
+            if (&CELL(nx, ny) == &CELL(x, y))
+                continue;
+            
+            n += is_mat(CELL(nx, ny), SAND);
+        }
+    }
+
+    return n >= GREEDY_NEIGHBOR_THRESHOLD;
+}
+
+// Returns what should be shown for the cell at given coordinates.
+Material should_show(Sim *sim, int x, int y) {
+    Cell cell = CELL(x, y);
+    
+    if (is_mat(cell, SAND))
+        return SAND;
+
+    if (get_prev(cell) == SAND && check_neighbors(sim, x, y))
+        return SAND;
+
+    return EMPTY;
+}
+
+int is_dirty(Sim *sim, int x, int y) {
+    return should_show(sim, x, y) != get_prev(CELL(x, y));
+}
+
+// Checks if sand is within `K` cells in all four cardinal directions.
+int sand_within(Sim *sim, int x, int y, int dx, int dy) {
+    for (int i = 1; i <= COVER_DIST; i++) {
+        int nx = x + i * dx;
+        int ny = y + i * dy;
+
+        if (nx < 0 || nx >= SIM_WIDTH || ny < 0 || ny >= SIM_HEIGHT)
+            return 1;
+        
+        if (is_mat(CELL(nx, ny), SAND))
+            return 1;
+    }
+
+    return 0;
+}
+
+int is_coverable(Sim *sim, int x, int y) {
+    return is_mat(CELL(x, y), SAND)
+        || sand_within(sim, x, y, -1, 0) && sand_within(sim, x, y, 1, 0)
+        && sand_within(sim, x, y, 0, -1) && sand_within(sim, x, y, 0, 1);
+}
+
+int cover_pass(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {
+    int n = 0;
+    for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            Cell cell = CELL(x, y);
+            if (!is_mat(cell, SAND) || get_prev(cell) == SAND)
+                continue;
+            
+            int width = 1;
+            while (x + width < SIM_WIDTH && is_coverable(sim, x + width, y))
+                width++;
+            
+            int height = 1;
+            for (; y + height < SIM_HEIGHT; height++) {
+                int k = 0;
+                while (k < width && is_coverable(sim, x + k, y + height))
+                    k++;
+                
+                if (k != width)
+                    break;
+            }
+
+            int dirty = 0;
+            int holes = 0;
+            for (int dy = 0; dy < height; dy++) {
+                for (int dx = 0; dx < width; dx++) {
+                    Cell cur = CELL(x + dx, y + dy);
+                    dirty += (get_prev(cur) != SAND);
+                    holes += !is_mat(cur, SAND);
                 }
             }
-            // printf("X: %i, Y: %i: count: %i\n", x, y, nearby_material_sum);
 
-            return cell_and_quad_are_same || nearby_material_sum >= GREEDY_NEIGHBOR_THRESHOLD;
+            if (width * height      >= MIN_COVER_AREA &&
+                dirty * DIRTY_RATIO >= width * height &&
+                holes * HOLE_RATIO  <= width * height
+            ) {
+                fill(
+                    x * CELL_SIZE,
+                    y * CELL_SIZE,
+                    width * CELL_SIZE,
+                    height * CELL_SIZE,
+                    SAND
+                );
+                n++;
+
+                for (int dy = 0; dy < height; dy++)
+                    for (int dx = 0; dx < width; dx++)
+                        set_prev(&CELL(x + dx, y + dy), SAND);
+            }
+
+            x += width - 1;
+        }
     }
 }
 
@@ -38,29 +153,31 @@ int should_grow_quad(Sim *sim, Material quad_mat, int x, int y) {
 //   If the cell is dirty, then we want to draw it. So instead of only creating mesh for cells that are SAND, we take for those that are dirty.
 //   After updating the cell, we set it to being clean. This means it will be skipped over.
 
-int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {    
+/** Meshes the given simulation directly using the callback.
+ * 
+ * The PREV bit of each cell is used and is set in this function. From this bit and the MAT bit, if the cell is dirty or not will be determined. 
+ * 
+ * 
+ */ 
+int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {    
     int n = 0;
     
     for (int y = 0; y < SIM_HEIGHT; y++) {
         for (int x = 0; x < SIM_WIDTH; x++) {
-            if (!is_dirty(CELL(x, y)))
+            if (!is_dirty(sim, x, y))
                 continue;
 
             const Material mat = get_mat(CELL(x, y));
             
             int width = 1;
-            for (; 
-                x + width < SIM_WIDTH && should_grow_quad(sim, mat, x + width, y); 
-                width++
-            );
+            while(x + width < SIM_WIDTH && should_show(sim, x + width, y) == mat)
+                width++;
 
             int height = 1;
             for (; y + height < SIM_HEIGHT; height++) {                
                 int k = 0;
-                for (;
-                    k < width && should_grow_quad(sim, mat, x + k, y + height);
-                    k++
-                );
+                while (k < width && should_show(sim, x + k, y + height) == mat)
+                    k++;
 
                 if (k != width)
                     break;
@@ -79,8 +196,7 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
 
             for (int dy = 0; dy < height; dy++) {
                 for (int dx = 0; dx < width; dx++) {
-                    Cell *cell = &CELL(x + dx, y + dy);
-                    set_prev(cell, get_mat(*cell));
+                    set_prev(&CELL(x + dx, y + dy), mat);
                 }
             }
 
@@ -100,6 +216,11 @@ int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Materia
     // printf("Remaining dirty cells: %d\n", remaining);
 
     return n;
+}
+
+int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {
+    cover_pass(sim, fill);
+    greedy_mesh(sim, fill);
 }
 
 // #ifdef NDEBUG
