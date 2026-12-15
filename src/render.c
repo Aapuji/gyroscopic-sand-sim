@@ -60,7 +60,7 @@ Material should_show(Sim *sim, int x, int y) {
     if (is_mat(cell, SAND))
         return SAND;
 
-    if (get_prev(cell) == SAND && check_neighbors(sim, x, y))
+    if (/*get_prev(cell) == SAND && */check_neighbors(sim, x, y))
         return SAND;
 
     return EMPTY;

@@ -25,7 +25,7 @@ int main(void) {
     long long total = mesh_sim(&sim, fill_rect);
     int max = total;
     int count = 1;
-    printf("ITER @0: Quads generated %i\n", total);
+    printf("ITER @0: Quads generated %lli\n", total);
 
     if (save_lcd_bmp("out/sim-start-debug.bmp") != 0) {
         fprintf(stderr, "Make sure you have an out/ directory,");
