@@ -115,7 +115,7 @@ void morph_close(Sim *sim) {
 
 // Returns 1 if the cell should be assimilated into the current quad, or 0 otherwise.
 int add_cell_to_mesh(Cell cell, Material current_quad_mat) {
-    return (get_mat(cell) == current_quad_mat) && is_dirty(cell);
+    return ((Material) get_morph(cell) == current_quad_mat) && is_dirty(cell);
 }
 
 // Idea is: 
@@ -131,7 +131,7 @@ int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Mate
                 continue;
             }
 
-            Material current_quad_mat = (Material) get_mat(CELL(x_cell, y_cell));
+            Material current_quad_mat = (Material) get_morph(CELL(x_cell, y_cell));
             int quad_length = 1;
             for (; quad_length < SIM_WIDTH - x_cell; quad_length++) {
                 Cell cur_cell = CELL(x_cell + quad_length, y_cell);

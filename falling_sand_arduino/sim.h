@@ -35,26 +35,25 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION           | MORPH | PREV  |  MAT  |
+ * |               DIRECTION               | MORPH | PREV  |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
  * - Bits 7:3 are the direction accumulation that the particle experiences
- * - Bit 2 is the morph bit
- * - Bit 1 is the prev material of the cell (when in the step), and is clobbered by the mesher for its own purpose
+ * - Bit 2 is the morph bit, which is used and set by the morphological closing algorithm in the renderer
+ * - Bit 1 is the material rendered at that cell in the previous frame
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
 typedef struct {
     uint8_t raw;
 } Cell;
 
-#define MAT_MASK   0x1u     // Mask to get bit 0
-#define PREV_MASK  0x2u     // Mask to get bit 1
-#define PREV_SHIFT 1
-#define DIR_MASK   0xF8u    // Mask to get bits 3-7
-#define DIR_SHIFT  3
-
-#define MORPH_MASK 0x4u     // Mask to get bit 2
+#define MAT_MASK    0x1u     // Mask to get bit 0
+#define PREV_MASK   0x2u     // Mask to get bit 1
+#define PREV_SHIFT  1
+#define MORPH_MASK  0x4u
 #define MORPH_SHIFT 2
+#define DIR_MASK    0xF8u    // Mask to get bits 3-7
+#define DIR_SHIFT   3
 
 typedef enum {
     EMPTY = 0,
@@ -76,8 +75,8 @@ typedef enum {
 #define NUM_DIRS    32
 #define DIR_INC     4u
 #define DIR_CARD    (2u * DIR_INC)
-#define DIR_REL_MIN 4
-#define DIR_REL_MAX 3
+#define DIR_REL_MIN 2
+#define DIR_REL_MAX 1
 #define DIR_MOD     (DIR_MASK >> DIR_SHIFT)
 
 typedef struct {
@@ -92,6 +91,8 @@ unsigned int get_prev(Cell cell);
 void set_prev(Cell *cell, unsigned int prev);
 void flip_prev(Cell *cell);
 int is_dirty(Cell cell);
+unsigned int get_morph(Cell cell);
+void set_morph(Cell *cell, unsigned int morph);
 
 void sim_create(Sim *sim);
 int sim_size(Sim *sim);

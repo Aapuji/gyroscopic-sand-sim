@@ -5,7 +5,6 @@
 #include <string.h>
 #include <Arduino.h>
 
-
 // #ifdef NDEBUG
     #include <stdio.h>
 // #endif
@@ -51,8 +50,17 @@ void flip_prev(Cell *cell) {
     cell->raw ^= PREV_MASK;
 }
 
+unsigned int get_morph(Cell cell) {
+    return (cell.raw & MORPH_MASK) >> MORPH_SHIFT; 
+}
+
+void set_morph(Cell *cell, unsigned int morph) {
+    cell->raw &= ~MORPH_MASK;
+    cell->raw |= (morph << MORPH_SHIFT) & MORPH_MASK;
+}
+
 int is_dirty(Cell cell) {
-    return get_mat(cell) != get_prev(cell);
+    return get_morph(cell) != get_prev(cell);
 }
 
 unsigned int get_dir(Cell cell) {
@@ -126,17 +134,6 @@ void move_cell(Sim *sim, Cell *to, int to_y, Cell *from, int from_y) {
     unsigned char *prev_row_count = &sim->filled_cells_in_row[from_y];
     *prev_row_count = *prev_row_count == 0 ? 0 : *prev_row_count - 1;
     sim->filled_cells_in_row[to_y] += 1;
-}
-
-// Morph
-
-unsigned int get_morph(Cell cell) {
-    return (cell.raw & MORPH_MASK) >> MORPH_SHIFT;
-}
-
-void set_morph(Cell *cell, unsigned int morph) {
-    cell->raw &= ~MORPH_MASK;
-    cell->raw |= morph << MORPH_SHIFT;
 }
 
 // Sim
