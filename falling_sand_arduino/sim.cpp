@@ -117,13 +117,14 @@ void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
     }
 }
 
-void move_cell(Sim *sim, Cell *to, int to_x, int to_y, Cell *from, int from_x, int from_y) {
+void move_cell(Sim *sim, Cell *to, int to_y, Cell *from, int from_y) {
     // set_prev(from, get_mat(*from));
     set_mat(to, *from);
     set_dir(to, get_dir(*from));
     empty(from);
     clear_dir(from);
-    sim->filled_cells_in_row[from_y] -= 1;
+    int *prev_row_count = &sim->filled_cells_in_row[from_y];
+    *prev_row_count = *prev_row_count == 0 ? 0 : *prev_row_count - 1;
     sim->filled_cells_in_row[to_y] += 1;
 }
 
@@ -131,7 +132,7 @@ void move_cell(Sim *sim, Cell *to, int to_x, int to_y, Cell *from, int from_x, i
 
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
-    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT);
+    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT * sizeof(int));
 
     for (int y = 0; y < SIM_HEIGHT; y++)
         for (int x = 0; x < SIM_WIDTH; x++)
@@ -189,10 +190,16 @@ void put_sand_circle(Sim *sim, int x, int y, int r) {
 }
 
 // Does an update for a single cell
-void step(Sim *sim, int x, int y, unsigned int dir) {   
+void step(Sim *sim, int x, int y, unsigned int dir) {
     if (x < 0 || x >= SIM_WIDTH ||
         y < 0 || y >= SIM_HEIGHT)
         return;
+
+    // Serial.print("Updating: ");
+    // Serial.print(x);
+    // Serial.print(", ");
+    // Serial.println(y);
+    // delay(100);
     
     Cell *cell = &CELL(x, y);
     unsigned int acc = (get_dir(*cell) + dir) & DIR_MOD;
@@ -203,19 +210,18 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
             int dx, dy;
             const Dir phy_dir = get_phys_dir(acc);
             const int sign = (rand() % 2) * 2 - 1;
-
             // Move D
             if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
+                move_cell(sim, &CELL(x + dx, y + dy), y + dy, cell, y);
             // Move R
             } else if (get_rel_coord((Dir) (phy_dir + sign * DIR_INC & DIR_MOD), &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
+                move_cell(sim, &CELL(x + dx, y + dy), y + dy, cell, y);
             // Move L
             } else if (get_rel_coord((Dir) (phy_dir - sign * DIR_INC & DIR_MOD), &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
+                move_cell(sim, &CELL(x + dx, y + dy), y + dy, cell, y);
             }
         }
     }
@@ -244,103 +250,23 @@ void update(Sim *sim, unsigned int dir) {
     const int outer_n = rows_outer ? SIM_HEIGHT : SIM_WIDTH;
     const int inner_n = rows_outer ? SIM_WIDTH : SIM_HEIGHT;
 
-    for (int i = 0; i < SIM_HEIGHT ; i++) {
+    for (int i = 0; i < outer_n ; i++) {
         int grains_updated_in_row = 0;
-        for (int j = 0; j < SIM_WIDTH; j++) {
-            if (sim->filled_cells_in_row[i] == 0) {
-                break;
+        for (int j = 0; j < inner_n; j++) {
+            int *col = rows_outer ? &j : &i;
+            int *row = rows_outer ? &i : &j;
+            int current_y = dy > 0 ? SIM_HMAX - *row : *row;
+            if (sim->filled_cells_in_row[current_y] == 0) {
+                *row += 1;
+                *col = 0;
+                continue;
             }
-            const int col = j;
-            const int row = i;
-            step(sim, dx > 0 ? SIM_WMAX - col : col,
-                      dy > 0 ? SIM_HMAX - row : row, dir);
+            step(sim, dx > 0 ? SIM_WMAX - *col : *col,
+                      current_y, dir);
+                      
             grains_updated_in_row ++;
         }
     }
     int end_time = millis();
-    Serial.println(end_time - start_time);
+    // Serial.println(end_time - start_time);
 }
-
-// #ifdef NDEBUG
-    // For visualization. Writes to a BMP file, because that's really easy and cross-platform and I can't be bothered with something more complex for what's really just a test.
-    typedef struct {
-        uint8_t r, g, b;
-    } Color;
-
-    static Color cell_color(Cell cell) {
-        switch (get_mat(cell) & MAT_MASK) {
-            case EMPTY: return (Color) { 0, 0, 0 };
-            case SAND: return (Color) { 255, 255, 0 };
-            default: return (Color) { 255, 0, 255 };
-        }
-    }
-
-    // NOTE: If we change the width, we may have to add some padding, as BMP files need each row to be 4-byte aligned.
-    int save_sim_bmp(const char *path, Sim *sim) {
-        FILE *file = fopen(path, "wb");
-        if (!file)
-            return -1;
-        
-        // Header
-        #pragma pack(push, 1)
-        typedef struct {
-            const uint32_t bc_size;
-            const uint16_t bc_width;
-            const uint16_t bc_height;
-            const uint16_t bc_planes;
-            const uint16_t bc_bit_count;
-        } BitmapCoreHeader;
-
-        typedef struct {
-            const uint8_t bf_type0;
-            const uint8_t bf_type1;
-            const uint32_t bf_size;
-            const uint16_t bf_res1;
-            const uint16_t bf_res2;
-            const uint32_t bf_off_bits;
-        } BitmapFileHeader;
-        #pragma pack(pop)
-
-        const uint32_t size = 26 + BASE_HEIGHT * BASE_WIDTH * 24;
-        const BitmapFileHeader bmphead = {
-            .bf_type0 = 'B',
-            .bf_type1 = 'M',
-            .bf_size = size,
-            .bf_res1 = 0,
-            .bf_res2 = 0,
-            .bf_off_bits = 26
-        };
-        const BitmapCoreHeader dibhead = {
-            .bc_size = 12,
-            .bc_width = BASE_WIDTH,
-            .bc_height = BASE_HEIGHT,
-            .bc_planes = 1,
-            .bc_bit_count = 24
-        };
-        fwrite((uint8_t *) &bmphead, 1, sizeof(BitmapFileHeader), file);
-        fwrite((uint8_t *) &dibhead, 1, sizeof(BitmapCoreHeader), file);
-
-        // Data (bottom to top)
-        for (int y = SIM_HMAX; y >= 0; y--) {
-            for (int ny = 0; ny < CELL_SIZE; ny++) {
-                for (int x = 0; x < SIM_WIDTH; x++) {
-                    Color color = cell_color(CELL(x, y));
-
-                    for (int nx = 0; nx < CELL_SIZE; nx++) {
-                        uint8_t bgr[] = {color.b, color.g, color.r}; // BMP has reversed color order
-                        if (fwrite(bgr, sizeof(uint8_t), 3, file) != 3) {
-                            fclose(file);
-                            return -1;
-                        }
-                    }
-                }
-            }
-        }
-
-        int success = !ferror(file);
-        if (fclose(file) != 0)
-            success = 0;
-        
-        return success ? 0 : -1;
-    }
-// #endif

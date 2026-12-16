@@ -13,7 +13,7 @@
 
 // Dimensions and scaling of simulation
 // From here, coordinates in the sim use the sim scale, not base scale
-#define CELL_SIZE  2    // number of pixels per side, ideally should divide BASE_WIDTH and BASE_HEIGHT
+#define CELL_SIZE  3    // number of pixels per side, ideally should divide BASE_WIDTH and BASE_HEIGHT
 #define SIM_WIDTH  (BASE_WIDTH / CELL_SIZE)
 #define SIM_HEIGHT (BASE_HEIGHT / CELL_SIZE)
 #define SIM_WMAX   (SIM_WIDTH - 1)
