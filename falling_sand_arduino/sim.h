@@ -34,10 +34,11 @@ typedef enum {
  * +-------+-------+-------+-------+-------+-------+-------+-------+
  * |   7   |   6   |   5   |   4   |   3   |   2   |   1   |   0   |
  * +-------+-------+-------+-------+-------+-------+-------+-------+
- * |                   DIRECTION                   | PREV  |  MAT  |
+ * |                   DIRECTION           | MORPH | PREV  |  MAT  |
  * +-------+---------------+-------+-------------------------------+
  * ```
- * - Bits 7:2 are the direction accumulation that the particle experiences
+ * - Bits 7:3 are the direction accumulation that the particle experiences
+ * - Bit 2 is the morph bit
  * - Bit 1 is the prev material of the cell (when in the step), and is clobbered by the mesher for its own purpose
  * - Bit 0 is the material, which is either 0 (empty) or 1 (sand)  
 */
@@ -48,8 +49,8 @@ typedef struct {
 #define MAT_MASK   0x1u
 #define PREV_MASK  0x2u
 #define PREV_SHIFT 1
-#define DIR_MASK   0xFCu
-#define DIR_SHIFT  2
+#define DIR_MASK   0xF8u
+#define DIR_SHIFT  3
 
 typedef enum {
     EMPTY = 0,
@@ -59,17 +60,17 @@ typedef enum {
 // This is not the valid values of a direction (which are instead a 6-bit unsigned int), but rather the physical directions.
 typedef enum {
     DOWN       = 0u,
-    DOWN_RIGHT = 8u,
-    RIGHT      = 16u,
-    UP_RIGHT   = 24u,
-    UP         = 32u,
-    UP_LEFT    = 40u,
-    LEFT       = 48u,
-    DOWN_LEFT  = 56u
+    DOWN_RIGHT = 4u,
+    RIGHT      = 8u,
+    UP_RIGHT   = 12u,
+    UP         = 16u,
+    UP_LEFT    = 20u,
+    LEFT       = 24u,
+    DOWN_LEFT  = 28u
 } Dir;
 
-#define NUM_DIRS    64
-#define DIR_INC     8u
+#define NUM_DIRS    32
+#define DIR_INC     4u
 #define DIR_CARD    (2u * DIR_INC)
 #define DIR_REL_MIN 4
 #define DIR_REL_MAX 3
