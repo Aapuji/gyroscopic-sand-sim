@@ -1,5 +1,7 @@
 #include <Adafruit_TFTLCD.h>
 #include <Adafruit_GFX.h>
+#include <Adafruit_Sensor.h>
+#include <Adafruit_L3GD20_U.h>
 
 #include "sim.h"
 #include "render.h"
@@ -26,6 +28,7 @@
 
 Sim sim;
 Adafruit_TFTLCD tft(LCD_CS, LCD_CD, LCD_WR, LCD_RD, LCD_RESET);
+Adafruit_L3GD20_Unified gyro = Adafruit_L3GD20_Unified();
 
 void print_row_sand_counts(Sim *sim) {
     Serial.print("[");
@@ -67,6 +70,12 @@ void setup() {
   put_sand_circle(&sim, SIM_WIDTH / 2, SIM_HEIGHT / 2, SIM_WIDTH / 4);
   Serial.println("Initialized simulation");
 
+  gyro.enableAutoRange(true);
+  if (!gyro.begin()) {
+    Serial.println("Unable to initialize sensor...");
+    while(1);
+  }
+
   tft.reset();
   tft.begin(0x8357);
   tft.fillScreen(BLACK);
@@ -77,23 +86,36 @@ void setup() {
   // Serial.println(num_quads);
 }
 
+
+float get_z_rotation_delta() {
+  sensors_event_t sensor_event;
+  
+  gyro.getEvent(&sensor_event);
+
+  return sensor_event.gyro.z;
+}
+
 int i = 0;
 
-int dir = UP - 3;
+float dir = (float) DOWN;
 void loop() {
   // if (i < 1) {
     int start_time = millis();
-    frame(&sim, dir, 1);
+    dir -= get_z_rotation_delta();
+    int quantized_dir = (int) dir % NUM_DIRS;
+    frame(&sim, quantized_dir, 1);
     int clean_pixels = mesh_sim(&sim, fill);
-    if (i == 300) {
-      dir =  DOWN_LEFT + 1;
-    }
+    // if (i == 300) {
+    //   dir =  DOWN_LEFT + 1;
+    // }
 
     // Serial.print(" | Frame duration: ");
     tft.setCursor(0, 0);
-    tft.fillRect(0, 0, 40, 20, BLACK);
+    tft.fillRect(0, 0, 20, 10, BLACK);
     tft.println(millis() - start_time);
     // Serial.println(millis() - start_time);
+    // delay(1000);
   // }
   i++;
+
 }

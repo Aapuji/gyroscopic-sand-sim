@@ -123,7 +123,7 @@ void move_cell(Sim *sim, Cell *to, int to_y, Cell *from, int from_y) {
     set_dir(to, get_dir(*from));
     empty(from);
     clear_dir(from);
-    int *prev_row_count = &sim->filled_cells_in_row[from_y];
+    unsigned char *prev_row_count = &sim->filled_cells_in_row[from_y];
     *prev_row_count = *prev_row_count == 0 ? 0 : *prev_row_count - 1;
     sim->filled_cells_in_row[to_y] += 1;
 }
@@ -132,7 +132,7 @@ void move_cell(Sim *sim, Cell *to, int to_y, Cell *from, int from_y) {
 
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
-    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT * sizeof(int));
+    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT);
 
     for (int y = 0; y < SIM_HEIGHT; y++)
         for (int x = 0; x < SIM_WIDTH; x++)
@@ -210,6 +210,7 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
             int dx, dy;
             const Dir phy_dir = get_phys_dir(acc);
             const int sign = (rand() % 2) * 2 - 1;
+            
             // Move D
             if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
@@ -236,7 +237,6 @@ void update(Sim *sim, unsigned int dir) {
     dir &= DIR_MOD;
     const unsigned int diag = (dir & ~(DIR_CARD - 1u)) + DIR_INC;              // diagonal beside dir
     const unsigned int card = ((dir + DIR_INC) & ~(DIR_CARD - 1u)) & DIR_MOD;  // cardinal beside dir
-
     int dx, dy;
     get_rel_coord((Dir) diag, &dx, &dy);
 
@@ -250,21 +250,21 @@ void update(Sim *sim, unsigned int dir) {
     const int outer_n = rows_outer ? SIM_HEIGHT : SIM_WIDTH;
     const int inner_n = rows_outer ? SIM_WIDTH : SIM_HEIGHT;
 
-    for (int i = 0; i < outer_n ; i++) {
-        int grains_updated_in_row = 0;
-        for (int j = 0; j < inner_n; j++) {
-            int *col = rows_outer ? &j : &i;
-            int *row = rows_outer ? &i : &j;
-            int current_y = dy > 0 ? SIM_HMAX - *row : *row;
+    int grains_updated_in_row = 0;
+    for (int row = 0; row < SIM_HEIGHT; row++) {
+        for (int col = 0; col < SIM_WIDTH; col++) {
+            // int *col = rows_outer ? &j : &i;
+            // int *row = rows_outer ? &i : &j;
+            int current_y = dy > 0 ? SIM_HMAX - row : row;
+            // Serial.println("!!!!!!!!");
             if (sim->filled_cells_in_row[current_y] == 0) {
-                *row += 1;
-                *col = 0;
-                continue;
+                // row += 1;
+                // *col = 0;
+                grains_updated_in_row = 0;
+                break;
             }
-            step(sim, dx > 0 ? SIM_WMAX - *col : *col,
-                      current_y, dir);
-                      
-            grains_updated_in_row ++;
+            step(sim, dx > 0 ? SIM_WMAX - col : col, current_y, dir);
+            grains_updated_in_row++;
         }
     }
     int end_time = millis();

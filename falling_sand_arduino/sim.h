@@ -68,6 +68,7 @@ typedef enum {
     DOWN_LEFT  = 56u
 } Dir;
 
+#define NUM_DIRS    64
 #define DIR_INC     8u
 #define DIR_CARD    (2u * DIR_INC)
 #define DIR_REL_MIN 4
@@ -77,7 +78,7 @@ typedef enum {
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
-    int filled_cells_in_row[SIM_HEIGHT];
+    unsigned char filled_cells_in_row[SIM_HEIGHT];
 } Sim;
 
 unsigned int get_mat(Cell cell);
