@@ -6,6 +6,7 @@
 // #endif
 
 #include <stdint.h>
+#include <stdio.h>
 
 // Dimensions of underlying display (ie. maximum resolution)
 #define BASE_WIDTH  320 
@@ -46,11 +47,14 @@ typedef struct {
     uint8_t raw;
 } Cell;
 
-#define MAT_MASK   0x1u
-#define PREV_MASK  0x2u
+#define MAT_MASK   0x1u     // Mask to get bit 0
+#define PREV_MASK  0x2u     // Mask to get bit 1
 #define PREV_SHIFT 1
-#define DIR_MASK   0xF8u
+#define DIR_MASK   0xF8u    // Mask to get bits 3-7
 #define DIR_SHIFT  3
+
+#define MORPH_MASK 0x4u     // Mask to get bit 2
+#define MORPH_SHIFT 2
 
 typedef enum {
     EMPTY = 0,
@@ -98,6 +102,9 @@ void put_sand(Sim *sim, int x, int y);
 void put_sand_batch(Sim *sim, int sx, int ex, int sy, int ey);
 void put_sand_circle(Sim *sim, int x, int y, int r);
 void update(Sim *sim, unsigned int dir);
+
+unsigned int get_morph(Cell cell);
+void set_morph(Cell *cell, unsigned int morph);
 
 // Macro to easily get the cell at `(x, y)` in `sim`. Of course, it assumes `sim` is a pointer to a `Sim`. 
 #define CELL(X, Y) sim->cells[Y][X]

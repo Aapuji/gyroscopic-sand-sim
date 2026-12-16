@@ -128,6 +128,17 @@ void move_cell(Sim *sim, Cell *to, int to_y, Cell *from, int from_y) {
     sim->filled_cells_in_row[to_y] += 1;
 }
 
+// Morph
+
+unsigned int get_morph(Cell cell) {
+    return (cell.raw & MORPH_MASK) >> MORPH_SHIFT;
+}
+
+void set_morph(Cell *cell, unsigned int morph) {
+    cell->raw &= ~MORPH_MASK;
+    cell->raw |= morph << MORPH_SHIFT;
+}
+
 // Sim
 
 void sim_create(Sim *sim) {

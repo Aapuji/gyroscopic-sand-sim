@@ -80,10 +80,6 @@ void setup() {
   tft.begin(0x8357);
   tft.fillScreen(BLACK);
   unpause(&sim);
-
-  int num_quads = mesh_sim(&sim, fill);
-  // Serial.print("Num quads: ");
-  // Serial.println(num_quads);
 }
 
 
@@ -104,18 +100,16 @@ void loop() {
     dir -= get_z_rotation_delta();
     int quantized_dir = (int) dir % NUM_DIRS;
     frame(&sim, quantized_dir, 1);
-    int clean_pixels = mesh_sim(&sim, fill);
-    // if (i == 300) {
-    //   dir =  DOWN_LEFT + 1;
-    // }
+    // Serial.println("Meshing");
+    int num_quads = mesh_sim(&sim, fill);
+    // Serial.print("Num quads: ");
+    // Serial.println(num_quads);
 
     // Serial.print(" | Frame duration: ");
-    tft.setCursor(0, 0);
-    tft.fillRect(0, 0, 20, 10, BLACK);
-    tft.println(millis() - start_time);
+    // tft.setCursor(0, 0);
+    // tft.fillRect(0, 0, 20, 10, BLACK);
+    // tft.println(millis() - start_time);
     // Serial.println(millis() - start_time);
-    // delay(1000);
   // }
   i++;
-
 }
