@@ -53,7 +53,7 @@ typedef enum {
 } Material;
 
 // This is not the valid values of a direction (which are instead a 6-bit unsigned int), but rather the physical directions.
-typedef enum : unsigned int {
+typedef enum {
     DOWN       = 0u,
     DOWN_RIGHT = 8u,
     RIGHT      = 16u,
@@ -73,11 +73,14 @@ typedef enum : unsigned int {
 typedef struct {
     SimState state;
     Cell cells[SIM_HEIGHT][SIM_WIDTH];
+    int filled_cells_in_row[SIM_HEIGHT];
 } Sim;
 
 unsigned int get_mat(Cell cell);
 int is_mat(Cell cell, Material mat);
-unsigned int set_dirty(Cell cell, unsigned int dirty);
+unsigned int get_prev(Cell cell);
+void set_prev(Cell *cell, unsigned int prev);
+void flip_prev(Cell *cell);
 int is_dirty(Cell cell);
 
 void sim_create(Sim *sim);

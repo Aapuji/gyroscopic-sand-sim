@@ -5,6 +5,14 @@
 #include "sim.h"
 #include "render.h"
 
+void print_row_sand_counts(Sim *sim) {
+    printf("[");
+    for (int j = 0; j < SIM_HEIGHT; j++) {
+        printf("%i, ", sim->filled_cells_in_row[j]);
+    }
+    printf("]\n");
+}
+
 int main(void) {
     srand(time(NULL));
 
@@ -24,8 +32,26 @@ int main(void) {
     }
 
     unpause(&sim);
-    for (int i = 0; i < 500; i++)
-        update(&sim, UP - 3);
+    unsigned int dir = UP - 3;
+    for (int i = 0; i < 600; i++) {
+        update(&sim, dir);
+        if (i == 300) {
+            dir = DOWN_LEFT + 1;
+        }
+        if (i % 20 == 0) {
+            char name_buf[64] = {0};
+            int n = mesh_sim(&sim, fill_rect);
+            // if (n > max)
+            //     max = n;
+            // total += n;
+            // count++;
+            // printf("ITER @%i: Quads generated: %i\n", i, n);
+            sprintf(name_buf, "out/sim-step-debug-%i.bmp", i);
+
+            // save_sim_bmp(name_buf, &sim);
+            save_lcd_bmp(name_buf);
+        }
+    }
     pause(&sim);
     
     const int n_step = mesh_sim(&sim, fill_rect);
@@ -35,10 +61,10 @@ int main(void) {
         return 1;
     }
 
-    unpause(&sim);
-    for (int i = 0; i < 200; i++)
-        update(&sim, DOWN_LEFT + 1);
-    pause(&sim);
+    // unpause(&sim);
+    // for (int i = 0; i < 200; i++)
+    //     update(&sim, DOWN_LEFT + 1);
+    // pause(&sim);
 
     const int n_step2 = mesh_sim(&sim, fill_rect);
 

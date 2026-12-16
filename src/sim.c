@@ -2,6 +2,7 @@
 
 #include <math.h>
 #include <stdlib.h>
+#include <string.h>
 
 
 // #ifdef NDEBUG
@@ -75,7 +76,7 @@ unsigned int dir_max(unsigned int dir) {
 }
 
 Dir get_phys_dir(unsigned int dir) {
-    return (dir + DIR_REL_MIN) / DIR_INC * DIR_INC & DIR_MOD;
+    return (Dir) ((dir + DIR_REL_MIN) / DIR_INC * DIR_INC & DIR_MOD);
 }
 
 void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
@@ -115,17 +116,21 @@ void get_rel_coord(Dir phys_dir, int *dx, int *dy) {
     }
 }
 
-void move_cell(Cell *to, Cell *from) {
+void move_cell(Sim *sim, Cell *to, int to_x, int to_y, Cell *from, int from_x, int from_y) {
+    // set_prev(from, get_mat(*from));
     set_mat(to, *from);
     set_dir(to, get_dir(*from));
     empty(from);
     clear_dir(from);
+    sim->filled_cells_in_row[from_y] -= 1;
+    sim->filled_cells_in_row[to_y] += 1;
 }
 
 // Sim
 
 void sim_create(Sim *sim) {
     sim->state = PAUSED;
+    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT * sizeof(int));
 
     for (int y = 0; y < SIM_HEIGHT; y++)
         for (int x = 0; x < SIM_WIDTH; x++)
@@ -142,6 +147,8 @@ void clear(Sim *sim) {
             set_mat_value(&CELL(x, y), EMPTY);
             clear_dir(&CELL(x, y));
         }
+
+    memset(sim->filled_cells_in_row, 0, SIM_HEIGHT * sizeof(int));
 }
 
 void pause(Sim *sim) {
@@ -156,7 +163,12 @@ void put_sand(Sim *sim, int x, int y) {
     if (x < 0 || x >= SIM_WIDTH || y < 0 || y >= SIM_HEIGHT)
         return;
 
-    sand(&CELL(x, y));
+    // set_prev(&CELL(x, y), get_mat(CELL(x, y)));
+    Cell *cell = &CELL(x, y);
+    if (is_mat(*cell, EMPTY)) {
+        sim->filled_cells_in_row[y]++;
+    }
+    sand(cell);
 }
 
 void put_sand_batch(Sim *sim, int sx, int ex, int sy, int ey) {
@@ -176,7 +188,7 @@ void put_sand_circle(Sim *sim, int x, int y, int r) {
 }
 
 // Does an update for a single cell
-void step(Sim *sim, int x, int y, unsigned int dir) {   
+void step(Sim *sim, int x, int y, unsigned int dir) {
     if (x < 0 || x >= SIM_WIDTH ||
         y < 0 || y >= SIM_HEIGHT)
         return;
@@ -194,15 +206,15 @@ void step(Sim *sim, int x, int y, unsigned int dir) {
             // Move D
             if (get_rel_coord(phy_dir, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), cell);
+                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
             // Move R
-            } else if (get_rel_coord(phy_dir + sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+            } else if (get_rel_coord((Dir) (phy_dir + sign * DIR_INC & DIR_MOD), &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), cell);
+                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
             // Move L
-            } else if (get_rel_coord(phy_dir - sign * DIR_INC & DIR_MOD, &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
+            } else if (get_rel_coord((Dir) (phy_dir - sign * DIR_INC & DIR_MOD), &dx, &dy), is_mat(PHCELL(x + dx, y + dy), EMPTY)) {
                 set_dir(cell, acc - phy_dir);
-                move_cell(&CELL(x + dx, y + dy), cell);
+                move_cell(sim, &CELL(x + dx, y + dy), x + dx, y + dy, cell, x, y);
             }
         }
     }
@@ -230,14 +242,22 @@ void update(Sim *sim, unsigned int dir) {
     const int outer_n = rows_outer ? SIM_HEIGHT : SIM_WIDTH;
     const int inner_n = rows_outer ? SIM_WIDTH : SIM_HEIGHT;
 
-    for (int i = 0; i < outer_n; i++) {
-        for (int j = 0; j < inner_n; j++) {
-            const int col = rows_outer ? j : i;
-            const int row = rows_outer ? i : j;
+    int updated_pixels = 0;
+    for (int i = 0; i < SIM_HEIGHT ; i++) {
+        int grains_updated_in_row = 0;
+        for (int j = 0; j < SIM_WIDTH; j++) {
+            if (sim->filled_cells_in_row[i] == 0) {
+                break;
+            }
+            const int col = j;
+            const int row = i;
             step(sim, dx > 0 ? SIM_WMAX - col : col,
                       dy > 0 ? SIM_HMAX - row : row, dir);
+            // grains_updated_in_row ++;
+            updated_pixels++;
         }
     }
+    printf("Updated pixels: %i\n", updated_pixels);
 }
 
 // #ifdef NDEBUG
