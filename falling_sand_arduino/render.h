@@ -12,6 +12,9 @@
 #include "sim.h"
 
 #define SPEED 1
+#define DILATION_BORD 0u
+#define EROSION_BORD  0xFFFFFFFFu
+#define MORPH_W       ((SIM_WIDTH + 31) / 32) // ceil(SIM_WIDTH / 32)
 
 typedef struct {
     int num_quads;
