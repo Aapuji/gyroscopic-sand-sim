@@ -1,12 +1,7 @@
 #ifndef SIM_H
 #define SIM_H
 
-// #ifdef __cplusplus
-// extern "C" {
-// #endif
-
 #include <stdint.h>
-#include <stdio.h>
 
 // Dimensions of underlying display (ie. maximum resolution)
 #define BASE_WIDTH  320 
@@ -14,7 +9,7 @@
 
 // Dimensions and scaling of simulation
 // From here, coordinates in the sim use the sim scale, not base scale
-#define CELL_SIZE  3    // number of pixels per side, ideally should divide BASE_WIDTH and BASE_HEIGHT
+#define CELL_SIZE  4    // number of pixels per side, ideally should divide BASE_WIDTH and BASE_HEIGHT
 #define SIM_WIDTH  (BASE_WIDTH / CELL_SIZE)
 #define SIM_HEIGHT (BASE_HEIGHT / CELL_SIZE)
 #define SIM_WMAX   (SIM_WIDTH - 1)
@@ -118,9 +113,5 @@ void set_morph(Cell *cell, unsigned int morph);
         ? (Cell) { .raw=SAND }                              \
         : CELL(X, Y)                                        \
 )
-
-// #ifdef __cplusplus
-// }
-// #endif
 
 #endif

@@ -1,7 +1,5 @@
 #include "render.h"
 #include "sim.h"
-#include <string.h>
-#include <stdlib.h>
 #include <Arduino.h>
 
 void frame(Sim *sim, unsigned int dir, int speed) {

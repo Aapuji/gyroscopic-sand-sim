@@ -30,33 +30,17 @@ Sim sim;
 Adafruit_TFTLCD tft(LCD_CS, LCD_CD, LCD_WR, LCD_RD, LCD_RESET);
 Adafruit_L3GD20_Unified gyro = Adafruit_L3GD20_Unified();
 
-void print_row_sand_counts(Sim *sim) {
-    Serial.print("[");
-    for (int j = 0; j < SIM_HEIGHT; j++) {
-        Serial.print(sim->filled_cells_in_row[j]);
-        Serial.print(", ");
-    }
-    Serial.println("]");
-}
-
-uint16_t quad_col = 0;
+// R5G6B5 color structure
+uint16_t green_increment = 0b0000000000100000;
+uint16_t blue_increment = 0b0000000000000001;
 
 void fill(int x, int y, int width, int height, Material mat) {
-  uint16_t col;
+  uint16_t col = BLACK;
   switch (mat) {
     case EMPTY:
-      col = BLACK;
       break;
     case SAND:
-      // col = YELLOW;
-      if (quad_col == 0) {
-        col = RED;
-      } else if (quad_col == 1) {
-        col = YELLOW;
-      } else {
-        col = MAGENTA;
-      }
-      quad_col = (quad_col + 1) % 3;
+      col = x/3 * blue_increment + y/2 * green_increment;
   }
 
   tft.fillRect(x * CELL_SIZE, y * CELL_SIZE, width * CELL_SIZE, height * CELL_SIZE, col);
@@ -80,22 +64,6 @@ void setup() {
   tft.begin(0x8357);
   tft.fillScreen(BLACK);
   unpause(&sim);
-  // morph_close(&sim);
-
-  /*frame(&sim, DOWN, 80);
-  morph_close(&sim);
-
-  for (int y = 0; y < SIM_HEIGHT; y++) {
-    Serial.print(y);
-    Serial.print(": ");
-    for (int x = 0; x < SIM_WIDTH; x++) {
-        Serial.print(get_morph(sim.cells[y][x]) ? "1" : " ");
-        Serial.print(", ");
-    }
-    Serial.println("");
-  }
-
-  Serial.println("Done"); */
 }
 
 
@@ -107,25 +75,17 @@ float get_z_rotation_delta() {
   return sensor_event.gyro.z;
 }
 
-int i = 0;
-
 float dir = (float) DOWN;
+float rotation_scale_factor = 1.5;
+
 void loop() {
-  // if (i < 1) {
-    int start_time = millis();
-    dir -= get_z_rotation_delta();
-    int quantized_dir = (int) dir % NUM_DIRS;
-    frame(&sim, quantized_dir, 1);
-    int num_quads = mesh_sim(&sim, fill);
+  int start_time = millis();
+  dir -= get_z_rotation_delta() / rotation_scale_factor;
+  int quantized_dir = (int) dir % NUM_DIRS;
+  frame(&sim, quantized_dir, 1);
+  int num_quads = mesh_sim(&sim, fill);
 
-    // Serial.print("Num quads: ");
-    // Serial.println(num_quads);
-
-    // Serial.print(" | Frame duration: ");
-    tft.setCursor(0, 0);
-    tft.fillRect(0, 0, 20, 10, BLACK);
-    tft.println(millis() - start_time);
-    // Serial.println(millis() - start_time);
-  // }
-  i++;
+  tft.setCursor(0, 0);
+  tft.fillRect(0, 0, 20, 10, BLACK);
+  tft.println(millis() - start_time);
 }
