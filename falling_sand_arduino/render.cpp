@@ -9,6 +9,9 @@ void frame(Sim *sim, unsigned int dir, int speed) {
         update(sim, dir);
 }
 
+// The single-sided size of the square matrix used for the dilation and erosion
+int structured_element_size = 3;
+
 void morph_close(Sim *sim) {
     unsigned char last_col_vals[SIM_WIDTH] = {0};
     for (int y = 0; y < SIM_HEIGHT; y++) {
@@ -16,22 +19,23 @@ void morph_close(Sim *sim) {
         for (int x = 0; x < SIM_WIDTH; x++) {
             Cell *cell = &CELL(x, y);
             if (is_mat(*cell, SAND)) {
-                if (last_row_vals == 0b100) {
-                    set_morph(&CELL(x - 2, y), 1);
-                    set_morph(&CELL(x - 1, y), 1);
-                }
-                if (last_row_vals == 0b10) {
-                    set_morph(&CELL(x - 1, y), 1);
-                }
+                for (int valley_size = structured_element_size - 1; valley_size > 0; valley_size--) {
+                    // Check if there are `valley_size` number of previous empty holes
 
-                if (last_col_vals[x] == 0b100) {
-                    set_morph(&CELL(x, y - 2), 1);
-                    set_morph(&CELL(x, y - 1), 1);
-                }
-                if (last_col_vals[x] == 0b100) {
-                    set_morph(&CELL(x, y - 1), 1);
-                }
+                    if (last_row_vals == 1 << valley_size) { // HORIZONTAL CHECK
+                        for (int valley_index = 1; valley_index <= valley_size; valley_index++) {
+                            set_morph(&CELL(x - valley_index, y), 1);
+                        }
+                        break;
+                    }
 
+                    if (last_row_vals == 1 << valley_size) { // VERTICAL CHECK
+                        for (int valley_index = 1; valley_index <= valley_size; valley_index++) {
+                            set_morph(&CELL(x, y - valley_index), 1);
+                        }
+                        break;
+                    }
+                }
                 set_morph(cell, 1);
                 last_row_vals = 0b1;
                 last_col_vals[x] = 0b1;
@@ -105,8 +109,8 @@ int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Mate
 }
 
 int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {
-    int morph_start = millis();
+    // int morph_start = millis();
     morph_close(sim);
-    Serial.println(millis() - morph_start);
+    // Serial.println(millis() - morph_start);
     return greedy_mesh(sim, fill);
 }
