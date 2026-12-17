@@ -9,109 +9,39 @@ void frame(Sim *sim, unsigned int dir, int speed) {
         update(sim, dir);
 }
 
-/** All morphological closing arrays. 
- * They consist of
- *   - D0: Horizontal dilation of currently loaded row.
- *   - D1: Horizontal dilation of previous row.
- *   - D2: Horizontal dilation of second previous row.
- *   - E1: Horizontal erosion of previous row.
- *   - E2: Horizontal erosion of second previous row.
- *   - E3: Horizontal erosion of third previous row.
- * 
- * The pipeline is that a new row is loaded and horizontally dilated into D0. The current D0 is pushed to D1, D1 to D2, D2 popped.
- * Then D0, D1, and D2 are vertically dilated together and horizontally eroded as it is streamed to E1, pushing current E1 to E2, and E2 to E3, popping E3. 
- * Then E1, E2, E3 are vertically eroded together and streamed back into cell data.
- */
-static uint32_t morph[6][MORPH_W] = {0};
-
-void rot_ptr(uint32_t **a, uint32_t **b, uint32_t **c) {
-    uint32_t *tmp = *a;
-    *a = *b;
-    *b = *c;
-    *c = tmp;
-}
-
-int clamp_x_to_sim(int x) {
-    return x > 0 ? (x < SIM_WIDTH ? x : SIM_WIDTH - 1) : 0;
-}
-
-int clamp_y_to_sim(int y) {
-    return y > 0 ? (y < SIM_HEIGHT ? y : SIM_HEIGHT - 1) : 0;
-}
-
-// Only need a single bit per cell, just use bit packing
-unsigned int dilated_buf[SIM_HEIGHT][4];
-
-void set_dilated_buf(int x, int y, char val) {
-    char int_to_pack_into = x / 32;
-    char bit_index_of_target = 31 - x % 32;
-    dilated_buf[y][int_to_pack_into] &= ~(1 << bit_index_of_target);
-    dilated_buf[y][int_to_pack_into] |= (val == 1) << bit_index_of_target;
-}
-
-char get_dilated_buf(int x, int y) {
-    char int_to_pack_into = x / 32;
-    char bit_index_of_target = 31 - x % 32;
-    return (dilated_buf[y][int_to_pack_into] & (1 << bit_index_of_target)) != 0;
-}
-
 void morph_close(Sim *sim) {
+    unsigned char last_col_vals[SIM_WIDTH] = {0};
     for (int y = 0; y < SIM_HEIGHT; y++) {
+        unsigned char last_row_vals = 0;
         for (int x = 0; x < SIM_WIDTH; x++) {
             Cell *cell = &CELL(x, y);
-            if (is_mat(*cell, EMPTY)) {
-                set_dilated_buf(x, y, 0);
-                set_morph(cell, 0);
-                continue;
-            }
-
-            for (int i = -1; i <= 1; i++) {
-                for (int j = -1; j <= 1; j++) {
-                    int offset_x = clamp_x_to_sim(x + i);
-                    int offset_y = clamp_y_to_sim(y + j);
-                    set_dilated_buf(offset_x, offset_y, 1);
-                    set_morph(&CELL(offset_x, clamp_y_to_sim(y + j)), 1);
+            if (is_mat(*cell, SAND)) {
+                if (last_row_vals == 0b100) {
+                    set_morph(&CELL(x - 2, y), 1);
+                    set_morph(&CELL(x - 1, y), 1);
                 }
+                if (last_row_vals == 0b10) {
+                    set_morph(&CELL(x - 1, y), 1);
+                }
+
+                if (last_col_vals[x] == 0b100) {
+                    set_morph(&CELL(x, y - 2), 1);
+                    set_morph(&CELL(x, y - 1), 1);
+                }
+                if (last_col_vals[x] == 0b100) {
+                    set_morph(&CELL(x, y - 1), 1);
+                }
+
+                set_morph(cell, 1);
+                last_row_vals = 0b1;
+                last_col_vals[x] = 0b1;
+            } else {
+                set_morph(cell, 0);
+                last_row_vals <<= 1;
+                last_col_vals[x] <<=1;
             }
         }
     }
-
-    /* for (int i = 0; i < SIM_HEIGHT; i++) {
-        for (int j = 0; j < SIM_WIDTH; j++) {
-            Serial.print((int)get_dilated_buf(j, i));
-        }
-        Serial.println("");
-    } */
-
-    /* for (int y = 0; y < SIM_HEIGHT; y++) {
-        for (int x = 0; x < SIM_WIDTH; x++) {
-            Serial.print(get_dilated_buf(x, y) ? (is_mat(CELL(x, y), SAND) ? "2 " : "1 "): "  ");
-        }
-        Serial.println("");
-    } */
-
-    for (int y = 0; y < SIM_HEIGHT; y++) {
-        for (int x = 0; x < SIM_WIDTH; x++) {
-            Cell *cell = &CELL(x, y);
-            if (get_morph(*cell) == 0) {
-                set_morph(cell, 0);
-                continue;
-            }
-
-            for (int i = -1; i <= 1; i++) {
-                for (int j = -1; j <= 1; j++) {
-                    int offset_x = clamp_x_to_sim(x + i);
-                    int offset_y = clamp_y_to_sim(y + j);
-                    if (get_dilated_buf(offset_x, offset_y) == 0) {
-                        set_dilated_buf(offset_x, offset_y, 0);
-                        set_morph(cell, 0);
-                        break;
-                    }
-                }
-            }
-        }
-    }
-
 }
 
 // Returns 1 if the cell should be assimilated into the current quad, or 0 otherwise.
