@@ -80,6 +80,22 @@ void setup() {
   tft.begin(0x8357);
   tft.fillScreen(BLACK);
   unpause(&sim);
+  // morph_close(&sim);
+
+  /*frame(&sim, DOWN, 80);
+  morph_close(&sim);
+
+  for (int y = 0; y < SIM_HEIGHT; y++) {
+    Serial.print(y);
+    Serial.print(": ");
+    for (int x = 0; x < SIM_WIDTH; x++) {
+        Serial.print(get_morph(sim.cells[y][x]) ? "1" : " ");
+        Serial.print(", ");
+    }
+    Serial.println("");
+  }
+
+  Serial.println("Done"); */
 }
 
 
@@ -100,15 +116,15 @@ void loop() {
     dir -= get_z_rotation_delta();
     int quantized_dir = (int) dir % NUM_DIRS;
     frame(&sim, quantized_dir, 1);
-    // Serial.println("Meshing");
     int num_quads = mesh_sim(&sim, fill);
+
     // Serial.print("Num quads: ");
     // Serial.println(num_quads);
 
     // Serial.print(" | Frame duration: ");
-    // tft.setCursor(0, 0);
-    // tft.fillRect(0, 0, 20, 10, BLACK);
-    // tft.println(millis() - start_time);
+    tft.setCursor(0, 0);
+    tft.fillRect(0, 0, 20, 10, BLACK);
+    tft.println(millis() - start_time);
     // Serial.println(millis() - start_time);
   // }
   i++;

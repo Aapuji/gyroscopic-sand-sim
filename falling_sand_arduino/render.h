@@ -25,6 +25,7 @@ typedef struct {
 // Takes in the `sim` and calls the given `fill_rect` function with the quad's position and dimensions.
 // Returns number of calls to `fill_rect`.
 int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat));
+void morph_close(Sim *sim);
 
 // #ifdef NDEBUG
     typedef struct {

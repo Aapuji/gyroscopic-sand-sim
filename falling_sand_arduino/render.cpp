@@ -1,5 +1,6 @@
 #include "render.h"
 #include "sim.h"
+#include <string.h>
 #include <Arduino.h>
 
 void frame(Sim *sim, unsigned int dir, int speed) {
@@ -29,88 +30,65 @@ void rot_ptr(uint32_t **a, uint32_t **b, uint32_t **c) {
     *c = tmp;
 }
 
+int clamp_x_to_sim(int x) {
+    return x > 0 ? (x < SIM_WIDTH ? x : SIM_WIDTH - 1) : 0;
+}
+
+int clamp_y_to_sim(int y) {
+    return y > 0 ? (y < SIM_HEIGHT ? y : SIM_HEIGHT - 1) : 0;
+}
+
 void morph_close(Sim *sim) {
-    // arrays for dilation
-    uint32_t *dilation_0 = morph[0];
-    uint32_t *dilation_1 = morph[1];
-    uint32_t *dilation_2 = morph[2];
+    char dilated_buf[SIM_HEIGHT][SIM_WIDTH];
+    memset(dilated_buf, 0, SIM_HEIGHT * SIM_WIDTH);
 
-    // arrays for erosion
-    uint32_t *erosion_1 = morph[3];
-    uint32_t *erosion_2 = morph[4];
-    uint32_t *erosion_3 = morph[5];
+    for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            Cell *cell = &CELL(x, y);
+            if (is_mat(*cell, EMPTY)) {
+                dilated_buf[y][x] = 0;
+                set_morph(cell, 0);
+                continue;
+            }
 
-    for (int i = 0; i < MORPH_W; i++) {
-        dilation_0[i] = DILATION_BORD;
-        dilation_1[i] = DILATION_BORD;
-        dilation_2[i] = DILATION_BORD;
-        erosion_1[i] = EROSION_BORD;
-        erosion_2[i] = EROSION_BORD;
-        erosion_3[i] = EROSION_BORD;
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
+                    int offset_x = clamp_x_to_sim(x + i);
+                    int offset_y = clamp_y_to_sim(y + j);
+                    dilated_buf[offset_y][offset_x] = 1;
+                    set_morph(&CELL(offset_x, clamp_y_to_sim(y + j)), 1);
+                }
+            }
+        }
     }
 
-    // loads row of cells, and performs horizontal dilation
-    // horizontal dilation of R[t] = R[t - 1] | R[t] | R[t + 1] 
-    for (int y = 0; y < SIM_HEIGHT + 2; y++) {        
-        for (int i = 0; i < MORPH_W; i++) {
-            for (int j = 0; j < 32; j++) {
-                if (y >= SIM_HEIGHT) {
-                    dilation_0[i] = DILATION_BORD;
-                } else {
-                    int x = i * 32 + j;
-                    dilation_0[i] |= (unsigned int) get_mat(CELL(x, y)) << (31 - j);
+    for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            Cell *cell = &CELL(x, y);
+            if (get_morph(*cell) == 0) {
+                set_morph(cell, 0);
+                continue;
+            }
 
-                    if (i > 0 && j == 0) {
-                        dilation_0[i - 1] |= (unsigned int) get_mat(CELL(x, y));
+            for (int i = -1; i <= 1; i++) {
+                for (int j = -1; j <= 1; j++) {
+                    int offset_x = clamp_x_to_sim(x + i);
+                    int offset_y = clamp_y_to_sim(y + j);
+                    if (dilated_buf[offset_y][offset_x] == 0) {
+                        set_morph(cell, 0);
+                        break;
                     }
                 }
             }
-
-            dilation_0[i] |= dilation_0[i] << 1 | dilation_0[i] >> 1;
-
-            // border bits should OR with neighboring elements
-            if (i > 0) {
-                dilation_0[i - 1] |= dilation_0[i]     >> 31;
-                dilation_0[i]     |= dilation_0[i - 1] << 31;
-            }
-        }
-        if (y > 0) {
-            // performs vertical dilation, then horizontal erosion
-            // vertical dilation of  C[t] = C[t - 1] | C[t] | C[t + 1]
-            // horizontal erosion of R[t] = R[t - 1] & R[t] & R[t + 1]
-            for (int i = 0; i < MORPH_W; i++) {
-                erosion_1[i] = dilation_0[i] | dilation_1[i] | dilation_2[i];
-
-                // border bits should AND with neighboring elements
-                if (i > 0) {
-                    erosion_1[i - 1] &= 0xFFFFFFFEu | erosion_1[i]     >> 31;
-                    erosion_1[i]     &= 0x7FFFFFFFu | erosion_1[i - 1] << 31;
-                }
-            }
-
-            // performs vertical erosion
-            // vertical erosion of C[t] = C[t - 1] & C[t] & C[t + 1] 
-            if (y > 1) {
-                for (int i = 0; i < MORPH_W; i++) {
-                    uint32_t word = erosion_1[i] & erosion_2[i] & erosion_3[i];
-                    for (int j = 0; j < 32; j++) {
-                        int shift = 31 - j;
-                        set_morph(&CELL(i * 32 + j, y), (word >> shift) & 0x1u);
-                    }
-                }
-            }
-
-            rot_ptr(&erosion_3, &erosion_2, &erosion_1);
-
-            for (int i = 0; i < MORPH_W; i++)
-                erosion_1[i] = EROSION_BORD;
-        }
-
-        rot_ptr(&dilation_2, &dilation_1, &dilation_0);
-        for (int i = 0; i < MORPH_W; i++) {
-            dilation_0[i] = DILATION_BORD;
         }
     }
+
+    /* for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            Serial.print(get_morph(CELL(x, y)) ? (is_mat(CELL(x, y), SAND) ? "2 " : "1 "): "  ");
+        }
+        Serial.println("");
+    }*/
 }
 
 // Returns 1 if the cell should be assimilated into the current quad, or 0 otherwise.
@@ -140,11 +118,6 @@ int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Mate
                 }
             }
 
-            if (y_cell == 132 && x_cell == 69) {
-                Serial.print("Quad length: ");
-                Serial.println(quad_length);
-            }
-
             int quad_height = 1;
             int done = 0;
             for (; quad_height < SIM_HEIGHT - y_cell; quad_height++) {
@@ -161,34 +134,17 @@ int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Mate
             }
 
 
-            if (y_cell == 132 && x_cell == 69) {
-                Serial.print("Quad height: ");
-                Serial.println(quad_height);
-            }
-
             num_quads++;
 
             for (int i = 0; i < quad_length; i++) {
-                if (y_cell == 132 && x_cell == 69) {
-                    Serial.println(i);
-                }
                 for (int j = 0; j < quad_height; j++) {
                     Cell *current_cell = &CELL(x_cell + i, y_cell + j);
                     set_prev(current_cell, current_quad_mat);
                 }
             }
 
-            if (y_cell == 132 && x_cell == 69) {
-                char buf[64] = {0};
-                sprintf(buf, "Time to fill: x: %i, y: %i, len: %i, width: %i, mat: %i", x_cell, y_cell, quad_length, quad_height, current_quad_mat);
-                Serial.println(buf);
-            }
-
             fill(x_cell, y_cell, quad_length, quad_height, current_quad_mat);
             x_cell += quad_length;
-            if (y_cell == 132 && x_cell == 69) {
-                Serial.println("Filled quad!");
-            }
         }
     }
 
