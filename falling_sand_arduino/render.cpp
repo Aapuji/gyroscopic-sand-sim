@@ -1,6 +1,7 @@
 #include "render.h"
 #include "sim.h"
 #include <string.h>
+#include <stdlib.h>
 #include <Arduino.h>
 
 void frame(Sim *sim, unsigned int dir, int speed) {
@@ -38,15 +39,28 @@ int clamp_y_to_sim(int y) {
     return y > 0 ? (y < SIM_HEIGHT ? y : SIM_HEIGHT - 1) : 0;
 }
 
-void morph_close(Sim *sim) {
-    char dilated_buf[SIM_HEIGHT][SIM_WIDTH];
-    memset(dilated_buf, 0, SIM_HEIGHT * SIM_WIDTH);
+// Only need a single bit per cell, just use bit packing
+unsigned int dilated_buf[SIM_HEIGHT][4];
 
+void set_dilated_buf(int x, int y, char val) {
+    char int_to_pack_into = x / 32;
+    char bit_index_of_target = 31 - x % 32;
+    dilated_buf[y][int_to_pack_into] &= ~(1 << bit_index_of_target);
+    dilated_buf[y][int_to_pack_into] |= (val == 1) << bit_index_of_target;
+}
+
+char get_dilated_buf(int x, int y) {
+    char int_to_pack_into = x / 32;
+    char bit_index_of_target = 31 - x % 32;
+    return (dilated_buf[y][int_to_pack_into] & (1 << bit_index_of_target)) != 0;
+}
+
+void morph_close(Sim *sim) {
     for (int y = 0; y < SIM_HEIGHT; y++) {
         for (int x = 0; x < SIM_WIDTH; x++) {
             Cell *cell = &CELL(x, y);
             if (is_mat(*cell, EMPTY)) {
-                dilated_buf[y][x] = 0;
+                set_dilated_buf(x, y, 0);
                 set_morph(cell, 0);
                 continue;
             }
@@ -55,12 +69,26 @@ void morph_close(Sim *sim) {
                 for (int j = -1; j <= 1; j++) {
                     int offset_x = clamp_x_to_sim(x + i);
                     int offset_y = clamp_y_to_sim(y + j);
-                    dilated_buf[offset_y][offset_x] = 1;
+                    set_dilated_buf(offset_x, offset_y, 1);
                     set_morph(&CELL(offset_x, clamp_y_to_sim(y + j)), 1);
                 }
             }
         }
     }
+
+    /* for (int i = 0; i < SIM_HEIGHT; i++) {
+        for (int j = 0; j < SIM_WIDTH; j++) {
+            Serial.print((int)get_dilated_buf(j, i));
+        }
+        Serial.println("");
+    } */
+
+    /* for (int y = 0; y < SIM_HEIGHT; y++) {
+        for (int x = 0; x < SIM_WIDTH; x++) {
+            Serial.print(get_dilated_buf(x, y) ? (is_mat(CELL(x, y), SAND) ? "2 " : "1 "): "  ");
+        }
+        Serial.println("");
+    } */
 
     for (int y = 0; y < SIM_HEIGHT; y++) {
         for (int x = 0; x < SIM_WIDTH; x++) {
@@ -74,7 +102,8 @@ void morph_close(Sim *sim) {
                 for (int j = -1; j <= 1; j++) {
                     int offset_x = clamp_x_to_sim(x + i);
                     int offset_y = clamp_y_to_sim(y + j);
-                    if (dilated_buf[offset_y][offset_x] == 0) {
+                    if (get_dilated_buf(offset_x, offset_y) == 0) {
+                        set_dilated_buf(offset_x, offset_y, 0);
                         set_morph(cell, 0);
                         break;
                     }
@@ -83,12 +112,6 @@ void morph_close(Sim *sim) {
         }
     }
 
-    /* for (int y = 0; y < SIM_HEIGHT; y++) {
-        for (int x = 0; x < SIM_WIDTH; x++) {
-            Serial.print(get_morph(CELL(x, y)) ? (is_mat(CELL(x, y), SAND) ? "2 " : "1 "): "  ");
-        }
-        Serial.println("");
-    }*/
 }
 
 // Returns 1 if the cell should be assimilated into the current quad, or 0 otherwise.
@@ -152,6 +175,8 @@ int greedy_mesh(Sim *sim, void (*fill)(int x, int y, int width, int height, Mate
 }
 
 int mesh_sim(Sim *sim, void (*fill)(int x, int y, int width, int height, Material mat)) {
+    int morph_start = millis();
     morph_close(sim);
+    Serial.println(millis() - morph_start);
     return greedy_mesh(sim, fill);
 }
